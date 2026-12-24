@@ -207,6 +207,15 @@ is quoted and invoiced by hand, not paid here.
   `/etc/systemd/system/` when it changes, then `systemctl daemon-reload`.
 - **Checkout.js** is only fetched when Pay is pressed, so a visit to `/pay/` loads nothing from a
   third party (see `/legal/privacy/`).
+- **In Razorpay** the webhook for this service is `https://krylabs.com/pay/api/webhook`, with the
+  events `payment.authorized`, `payment.captured`, `payment.failed`, `refund.created`,
+  `refund.processed` and `refund.failed`, and the secret in `RAZORPAY_WEBHOOK_SECRET`. It was only
+  created on 2026-12-24: until then the secret was set here but Razorpay had no webhook pointing
+  at it, so nothing was ever delivered. `GET /pay/api/health` saying `"webhook": true` means the
+  secret is set, not that Razorpay is sending. To see what Razorpay has, ask its API from the
+  droplet: `curl -u "$RAZORPAY_KEY_ID:$RAZORPAY_KEY_SECRET" https://api.razorpay.com/v1/webhooks`.
+  The account's other webhook belongs to Comet. Webhooks are account-wide, so Comet's payments
+  arrive here too and are answered and dropped.
 - Each visitor (an IPv6 one by its /64) can start 8 payments and send 20 confirmations a minute.
 
 ## Accounts and the HoverCat store
