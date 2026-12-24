@@ -423,7 +423,8 @@ export function makeStore(ctx) {
       if (start > end || start >= stat.size) return res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }).end();
     }
 
-    if (start === 0) {
+    // Counted once per download: not for a look at the headers, nor for each part of a resumed one.
+    if (start === 0 && req.method === 'GET') {
       downloads.set(id, (downloads.get(id) ?? 0) + 1);
       void record('download', { product: id, version: b.version, user: u.sub });
     }
@@ -667,7 +668,8 @@ export function makeStore(ctx) {
             }
           });
           req.on('end', () => out.end(resolve));
-          req.on('aborted', () => reject(Object.assign(new Error('the upload was cut off'), { status: 400 })));
+          // Closed before the whole body arrived: the sender gave up, or the line dropped.
+          req.on('close', () => req.complete || reject(Object.assign(new Error('the upload was cut off'), { status: 400 })));
           req.on('error', reject);
           out.on('error', reject);
         });

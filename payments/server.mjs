@@ -153,7 +153,8 @@ async function rzp(route, init = {}) {
 // key cannot be used to spam Razorpay, on confirmations so nobody can grind the ledger.
 // There is deliberately no cap across all visitors, which one attacker could fill for everyone.
 const WINDOW = 60_000;
-const LIMITS = { order: 8, verify: 20, signin: 10, claim: 6, download: 12 }; // per WINDOW
+// `download` is counted per account, and is generous because a download manager fetches in parts.
+const LIMITS = { order: 8, verify: 20, signin: 10, claim: 6, download: 30 }; // per WINDOW
 const hits = Object.fromEntries(Object.keys(LIMITS).map((kind) => [kind, new Map()]));
 function rateLimited(kind, visitor, now = Date.now()) {
   const mine = (hits[kind].get(visitor) || []).filter((t) => now - t < WINDOW);
