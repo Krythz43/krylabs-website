@@ -1,8 +1,12 @@
 ---
 import Legal from '../../layouts/Legal.astro';
 import { site } from '../../lib/site';
+import { PRODUCTS, CASHBACK, rupees, cashbackFor, platformList } from '../../../payments/rules.mjs';
+
+const price = rupees(PRODUCTS.hovercat.paise);
+const back = rupees(cashbackFor(PRODUCTS.hovercat.paise));
 ---
-<Legal updated="November 2026" title="Cancellation & Refunds" description="Cancellation and refund policy for Krylabs paid digital products and subscriptions.">
+<Legal updated="December 2026" title="Cancellation & Refunds" description="Cancellation and refund policy for Krylabs paid digital products and subscriptions.">
 
   <p>This policy applies to paid products, subscriptions and event reservations offered by {site.tradeName} ("Krylabs"), a sole proprietorship owned and operated by {site.founder.legalName}.</p>
 
@@ -21,6 +25,27 @@ import { site } from '../../lib/site';
   Cancellations within 24 hours of the event, and no-shows, are non-refundable, as seats are
   confirmed with the venue in advance. If we or the venue cancel or reschedule an event and you
   cannot attend, you receive a full refund automatically.</p>
+
+  <h2 id="hovercat">HoverCat</h2>
+  <p><a href="/hovercat/">HoverCat</a> is a digital download. It is in <a href="/account/">your account</a> as soon as
+  the payment is confirmed. If it does not work on your Mac, write to us within <strong>7 days</strong> of buying,
+  with your payment ID, and we will fix it or refund the full price. A full refund ends the right to download it.</p>
+
+  <h2 id="hovercat-cashback">HoverCat video cashback</h2>
+  <p>If you bought HoverCat and post a video of it, we refund <strong>half of what you paid</strong>: {back} on a
+  purchase of {price}. The terms:</p>
+  <ul>
+    <li>The video shows HoverCat running on your Mac, and you made it yourself.</li>
+    <li>It is posted publicly, from your own account, on {platformList}.</li>
+    <li>It stays up, and public, for at least {CASHBACK.keepDays} days.</li>
+    <li>You send us the link from <a href="/account/">your account</a>, signed in with the Google account that bought HoverCat.</li>
+    <li>One cashback for each purchase, and one for each post.</li>
+  </ul>
+  <p>We look at each post, usually within {CASHBACK.reviewDays} working days, and the answer appears in your account.
+  If the post meets the terms, the cashback is refunded to the payment method you bought with. If it does not, we
+  say why, and you can send another post, up to {CASHBACK.maxTries} in all for one purchase. We may turn down a post
+  that is misleading, offensive or not really about HoverCat. We may change or end this offer for later purchases; a
+  purchase made while it was offered keeps it. You keep HoverCat after a cashback.</p>
 
   <h2>Other direct purchases</h2>
   <p>For other purchases made directly through Krylabs, you may request cancellation by contacting us. Approved refunds are processed to the original payment method within <strong>5–7 business days</strong>.</p>
