@@ -1,0 +1,251 @@
+---
+// A buyer's own page: sign in with Google, see what was bought from Krylabs, download
+// HoverCat again, and send in the video post that earns half of it back.
+//
+// Nothing here is known at build time. The page is a shell that the script fills from the
+// payments service (payments/store.mjs, behind /pay/api/), which is also what decides who may
+// download: this page only shows the button.
+import Base from '../../layouts/Base.astro';
+import { site } from '../../lib/site';
+---
+
+<Base title={`Your account | ${site.name}`} description="Sign in to find what you bought from Krylabs and download it again." noindex>
+  <section class="page page--end">
+    <div class="container account" id="account">
+      <p class="small js-loading" role="status">Loading your account…</p>
+
+      {/* Signed out. */}
+      <div class="js-out" hidden>
+        <h1 class="display">Your account</h1>
+        <p class="lead page__lead">Sign in with Google to find what you bought from {site.name} and download it again.</p>
+        <div class="account__gsi js-gsi"></div>
+        <p class="account__status js-out-status" role="status" aria-live="polite"></p>
+        <p class="small account__note">
+          Signing in tells us your name, your email address and your Google account's ID. We ask Google for nothing else.
+          <a class="link" href="/legal/privacy/#accounts">What we keep</a>
+        </p>
+      </div>
+
+      {/* Signed in. */}
+      <div class="js-in" hidden>
+        <header class="account__head">
+          <img class="account__face js-face" alt="" width="56" height="56" referrerpolicy="no-referrer" hidden />
+          <div>
+            <h1 class="display account__name js-name"></h1>
+            <p class="small js-email"></p>
+          </div>
+          <div class="account__actions">
+            <a class="btn btn--ghost js-admin" href="/account/admin/" hidden>Store admin</a>
+            <button type="button" class="btn btn--ghost js-signout" data-e="account-signout">Sign out</button>
+          </div>
+        </header>
+
+        <div class="js-products"></div>
+
+        <section class="account__block">
+          <h2 class="account__title">Purchases</h2>
+          <div class="js-purchases"></div>
+        </section>
+
+        <p class="small account__note">
+          Something missing or wrong? Write to <a class="link" href={`mailto:${site.email}`}>{site.email}</a> with your payment ID.
+        </p>
+      </div>
+
+      <noscript>
+        <p class="lead">This page needs JavaScript, to sign you in with Google. Without it, write to <a class="link" href={`mailto:${site.email}`}>{site.email}</a>.</p>
+      </noscript>
+    </div>
+  </section>
+
+  <script>
+    import { api, getMe, googleButton, signOut, megabytes, day, contact, h, type Me, type Purchase, type ProductFacts, type Cashback } from '../../scripts/store';
+    import { money, rupees, postProblem, tidyPost, CASHBACK, PRODUCTS, platformList } from '../../../payments/rules.mjs';
+
+    const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+    const loading = $('.js-loading');
+    const out = $('.js-out');
+    const inside = $('.js-in');
+
+    function showOut() {
+      loading.hidden = true;
+      inside.hidden = true;
+      out.hidden = false;
+      const status = $('.js-out-status');
+      googleButton($('.js-gsi'), () => load(), (text) => (status.textContent = text));
+    }
+
+    // ---- what was bought
+    const states: Record<Purchase['state'], (p: Purchase) => string> = {
+      paid: () => 'Paid',
+      part_refunded: (p) => `Paid, ${money(p.refunded, p.currency)} refunded`,
+      refunded: () => 'Refunded',
+    };
+    function purchases(list: Purchase[]) {
+      if (!list.length) return h('p', { class: 'account__empty' }, 'Nothing bought with this account yet.');
+      return h(
+        'ul',
+        { class: 'ledger' },
+        ...list.map((p) =>
+          h(
+            'li',
+            { class: 'ledger__row' },
+            h('div', {}, h('p', { class: 'ledger__name' }, p.name), h('p', { class: 'ledger__id' }, 'Payment ID ', h('code', {}, p.payment_id))),
+            h('p', { class: 'ledger__when' }, day(p.at)),
+            h('p', { class: 'ledger__amount' }, money(p.amount, p.currency)),
+            h('p', { class: 'ledger__state' }, states[p.state](p)),
+          ),
+        ),
+      );
+    }
+
+    // ---- the cashback on a purchase
+    function cashback(id: string, c: Cashback) {
+      const amount = rupees(c.amount);
+      const box = h('div', { class: 'cashback' });
+      const post = c.url ? h('a', { class: 'link', href: c.url, target: '_blank', rel: 'noopener noreferrer' }, `your ${c.platform ?? ''} post`.replace('  ', ' ')) : null;
+
+      if (c.state === 'paid') {
+        box.append(h('h3', { class: 'cashback__title' }, `${amount} is on its way back`), h('p', {}, `We refunded ${amount} to the payment you made, on ${day(c.decided_at)}. Banks take 5 to 7 working days to show it. Thank you for the video.`));
+        return box;
+      }
+      if (c.state === 'closed') {
+        box.append(h('h3', { class: 'cashback__title' }, 'Cashback closed'), h('p', {}, 'Money has already been refunded on this purchase, so there is no cashback left on it.'));
+        return box;
+      }
+      if (c.state === 'pending') {
+        box.append(
+          h('h3', { class: 'cashback__title' }, 'We are looking at your post'),
+          h('p', {}, 'You sent ', post, ` on ${day(c.at)}. The answer shows up here, usually within ${CASHBACK.reviewDays} working days. If it is a yes, ${amount} goes back to the payment you made.`),
+        );
+        return box;
+      }
+
+      // open, or turned down with tries left: the form.
+      box.append(h('h3', { class: 'cashback__title' }, `Post a video, get ${amount} back`));
+      if (c.state === 'rejected') {
+        box.append(h('p', { class: 'cashback__no' }, 'Your last post was not accepted: ', h('strong', {}, c.reason ?? 'no reason given'), ' '));
+        if (c.tries_left <= 0) {
+          box.append(h('p', {}, `You have sent ${CASHBACK.maxTries} posts for this purchase. Write to ${contact} and we will look again.`));
+          return box;
+        }
+      }
+      box.append(
+        h('p', {}, `Post a video of your cat on your Mac to ${platformList}. Paste the link to the post here, and we refund half of what you paid to the same card or UPI.`),
+      );
+      const input = h('input', { type: 'url', name: 'url', inputmode: 'url', autocomplete: 'off', placeholder: 'https://www.instagram.com/reel/…', maxlength: 300, required: true, 'aria-label': 'Link to your post' });
+      const button = h('button', { type: 'submit', class: 'btn', 'data-e': 'cashback-send' }, 'Send for review');
+      const status = h('p', { class: 'account__status', role: 'status', 'aria-live': 'polite' });
+      const form = h('form', { class: 'cashback__form', novalidate: true }, input, button);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (button.disabled) return;
+        const url = tidyPost(input.value);
+        const problem = postProblem(url);
+        if (problem) {
+          input.setAttribute('aria-invalid', 'true');
+          input.focus();
+          return void (status.textContent = problem);
+        }
+        button.disabled = true;
+        status.textContent = 'Sending…';
+        const res = await api<{ cashback?: Cashback; error?: string }>('POST', 'cashback', { product: id, url });
+        if (res.status === 200 && res.body.cashback) return void box.replaceWith(cashback(id, res.body.cashback));
+        button.disabled = false;
+        status.textContent = res.status === 0 ? 'Could not reach krylabs.com. Check your connection and try again.' : res.body.error || `Could not send that. Try again, or write to ${contact}.`;
+        if (res.status === 401) load();
+      });
+      input.addEventListener('input', () => input.removeAttribute('aria-invalid'));
+      box.append(
+        form,
+        status,
+        h('p', { class: 'small' }, `One cashback for each purchase. The post has to be public, your own, show HoverCat running on your Mac, and stay up for ${CASHBACK.keepDays} days. `, h('a', { class: 'link', href: '/legal/refunds/#hovercat-cashback' }, 'The full terms')),
+      );
+      return box;
+    }
+
+    // ---- a product this account owns, or could
+    function product(id: string, name: string, facts: ProductFacts) {
+      const page = PRODUCTS[id as keyof typeof PRODUCTS].page;
+      if (!facts.owned) {
+        return h(
+          'section',
+          { class: 'account__block account__block--offer' },
+          h('h2', { class: 'account__title' }, name),
+          h('p', {}, `A pixel cat for your Mac that walks your screen, naps on your windows and talks back. ${rupees(PRODUCTS.hovercat.paise)}, paid once.`),
+          h('p', { class: 'page__actions' }, h('a', { class: 'btn', href: page, 'data-e': 'account-see-hovercat' }, `See ${name}`)),
+        );
+      }
+      const block = h('section', { class: 'account__block' }, h('h2', { class: 'account__title' }, name));
+      if (facts.release) {
+        block.append(
+          h('p', { class: 'account__build' }, `Version ${facts.release.version}, ${megabytes(facts.release.size)}, for macOS 14 or later.`),
+          h('p', { class: 'page__actions' }, h('a', { class: 'btn', href: `/pay/api/download/${id}`, 'data-e': 'account-download' }, 'Download for Mac')),
+          h('p', { class: 'small' }, 'Open the download, drag HoverCat into Applications, then open it from there. The cat walks you through the rest.'),
+          h('details', { class: 'account__more' }, h('summary', {}, 'Check the download'), h('p', { class: 'small' }, 'SHA-256 of this build: ', h('code', {}, facts.release.sha256))),
+        );
+      } else {
+        block.append(h('p', {}, `Your purchase is safe, but there is no build to download this minute. It will be back here shortly. If it is not, write to ${contact}.`));
+      }
+      if (facts.cashback) block.append(cashback(id, facts.cashback));
+      if (facts.share) {
+        const link = h('input', { type: 'text', readonly: true, value: facts.share.url, 'aria-label': 'Your link to HoverCat', class: 'share__link' });
+        const copied = h('span', { class: 'small', role: 'status', 'aria-live': 'polite' });
+        const copy = h('button', { type: 'button', class: 'btn btn--ghost', 'data-e': 'account-copy-link' }, 'Copy');
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(facts.share!.url);
+            copied.textContent = 'Copied.';
+          } catch {
+            link.select();
+            copied.textContent = 'Press Ctrl or ⌘ and C to copy.';
+          }
+        });
+        link.addEventListener('focus', () => link.select());
+        const count = facts.share.bought;
+        block.append(
+          h(
+            'div',
+            { class: 'share' },
+            h('h3', { class: 'cashback__title' }, 'Your link'),
+            h('p', {}, 'Put this link in your post, so people who want a cat of their own land on the right page.'),
+            h('div', { class: 'share__row' }, link, copy),
+            copied,
+            count > 0 ? h('p', { class: 'small' }, count === 1 ? '1 person has bought HoverCat through your link.' : `${count} people have bought HoverCat through your link.`) : null,
+          ),
+        );
+      }
+      return block;
+    }
+
+    function showIn(me: Me) {
+      loading.hidden = true;
+      out.hidden = true;
+      inside.hidden = false;
+      $('.js-name').textContent = me.user.name;
+      $('.js-email').textContent = me.user.email;
+      const face = $<HTMLImageElement>('.js-face');
+      if (me.user.picture) {
+        face.src = me.user.picture;
+        face.hidden = false;
+      }
+      $('.js-admin').hidden = !me.user.admin;
+      $('.js-products').replaceChildren(...Object.entries(me.products).map(([id, facts]) => product(id, PRODUCTS[id as keyof typeof PRODUCTS]?.name ?? id, facts)));
+      $('.js-purchases').replaceChildren(purchases(me.purchases));
+    }
+
+    async function load() {
+      const me = await getMe();
+      if (me) showIn(me);
+      else showOut();
+    }
+
+    $('.js-signout').addEventListener('click', async () => {
+      await signOut();
+      (window as any).google?.accounts?.id?.disableAutoSelect?.();
+      showOut();
+    });
+
+    load();
+  </script>
+</Base>

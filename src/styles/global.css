@@ -652,6 +652,87 @@ button.btn { font-family: inherit; letter-spacing: inherit; cursor: pointer; }
   from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
 }
 
+/* ----------------------------- Account ----------------------------- */
+/* /account/ and /account/admin/: a signed-in buyer's purchases, and the owner's view of the
+   store. Both are filled by script from the payments service. */
+.account { max-width: 860px; }
+.account [hidden] { display: none; }
+.account__gsi { margin-top: 32px; min-height: 44px; max-width: 320px; }
+.account__status { margin-top: 14px; font-size: 0.95rem; color: var(--ink-2); max-width: 60ch; }
+.account__status:empty { display: none; }
+.account__note { margin-top: 28px; max-width: 60ch; }
+.account__head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.account__face { width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--line); object-fit: cover; }
+.account__head > div:first-of-type { flex: 1 1 240px; min-width: 0; }
+.account__head .small { overflow-wrap: anywhere; }
+h1.account__name { font-size: clamp(2.2rem, 5vw, 3.2rem); max-width: none; overflow-wrap: anywhere; }
+.account__actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.account__block { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--line); }
+.account__block > * + * { margin-top: 14px; }
+.account__block p { color: var(--ink-2); max-width: 62ch; }
+.account__block .page__actions { margin-top: 18px; }
+.account__title { font-family: var(--font-serif); font-weight: 400; font-size: 1.9rem; letter-spacing: -0.015em; line-height: 1.15; }
+.account__build { color: var(--ink-3); }
+.account__empty { color: var(--muted); }
+.account__more summary { cursor: pointer; font-size: 0.9rem; color: var(--muted); width: fit-content; }
+.account__more p { margin-top: 8px; }
+.account code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; color: var(--ink); overflow-wrap: anywhere; }
+
+.cashback, .share { margin-top: 28px; padding: 22px 24px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.cashback > * + *, .share > * + * { margin-top: 12px; }
+.cashback__title { font-size: 1.08rem; font-weight: 600; letter-spacing: -0.015em; }
+.cashback__no strong { font-weight: 600; color: var(--ink); }
+.cashback__form, .share__row { display: flex; gap: 10px; flex-wrap: wrap; }
+.cashback__form input, .share__row input, .admin input[type='text'], .admin input[type='file'] {
+  flex: 1 1 260px;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.98rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.cashback__form input:focus-visible, .share__row input:focus-visible, .admin input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; border-color: var(--ink); }
+.cashback__form [aria-invalid='true'] { border-color: var(--accent); }
+.account .btn:disabled { opacity: 0.55; cursor: default; }
+
+/* Purchases, and the owner's sales: one line each, stacking on a phone. */
+.ledger { list-style: none; border-top: 1px solid var(--line); }
+.ledger__row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 190px); gap: 6px 24px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.ledger__row p { max-width: none; }
+.ledger__name { font-weight: 600; color: var(--ink); }
+.ledger__id, .ledger__when { font-size: 0.86rem; color: var(--muted); }
+.ledger__amount { font-variant-numeric: tabular-nums; color: var(--ink); }
+.ledger__state { font-size: 0.92rem; color: var(--ink-3); text-align: right; }
+
+/* The owner's page. */
+.admin { max-width: 980px; }
+.admin__sum { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 10px 36px; color: var(--ink-2); }
+.admin__sum strong { display: block; font-family: var(--font-serif); font-weight: 400; font-size: 2rem; line-height: 1.1; color: var(--ink); }
+.claim { padding: 20px 0; border-bottom: 1px solid var(--line); }
+.claim:first-child { border-top: 1px solid var(--line); }
+.claim > * + * { margin-top: 8px; }
+.claim__who { font-weight: 600; color: var(--ink); }
+.claim__link { overflow-wrap: anywhere; }
+.claim__act { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.claim__act input { flex: 1 1 280px; }
+.claim__tag { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 500; background: var(--bg-soft); color: var(--ink-2); }
+.claim__tag--paid { background: #e3efe2; color: #23502a; }
+.claim__tag--rejected { background: var(--accent-soft); color: var(--accent-ink); }
+.upload { margin-top: 18px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 10px; align-items: center; max-width: 760px; }
+.upload input[type='file'] { height: auto; padding: 10px 12px; }
+.upload__check { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; font-size: 0.95rem; color: var(--ink-2); }
+.upload__bar { grid-column: 1 / -1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.upload__bar[hidden] { display: none; }
+.upload__bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width 0.2s linear; }
+.builds { margin-top: 18px; list-style: none; border-top: 1px solid var(--line); }
+.builds li { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.builds p { max-width: none; }
+.builds .btn { min-height: 38px; padding: 6px 16px; }
+
 /* ----------------------------- Responsive ----------------------------- */
 @media (max-width: 900px) {
   .row__head { grid-template-columns: 1fr; gap: 14px; }
@@ -677,6 +758,11 @@ button.btn { font-family: inherit; letter-spacing: inherit; cursor: pointer; }
   .defs__item { grid-template-columns: 1fr; gap: 6px; padding: 18px 0; }
   .contact { grid-template-columns: 1fr; gap: 26px; }
   .brief { grid-template-columns: 1fr; margin-bottom: 40px; }
+  .ledger__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ledger__row > div { grid-column: 1 / -1; }
+  .ledger__state { text-align: left; grid-column: 1 / -1; }
+  .upload { grid-template-columns: 1fr; }
+  .cashback, .share { padding: 18px 16px; }
   .offers { grid-template-columns: 1fr; gap: 16px; margin-top: 32px; }
   .offer { padding: 22px 20px; }
   .quotes { grid-template-columns: 1fr; gap: 32px; }
@@ -690,6 +776,8 @@ button.btn { font-family: inherit; letter-spacing: inherit; cursor: pointer; }
 
 @media (max-width: 400px) {
   .nav__links a { padding: 8px 6px; }
+  /* Five links do not fit a small phone. Account is in the footer too. */
+  .nav__links a.nav__wide { display: none; }
 }
 
 @media (max-width: 340px) {
