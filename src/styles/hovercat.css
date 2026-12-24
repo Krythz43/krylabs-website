@@ -39,11 +39,45 @@ body.page-hovercat {
 
 .hc {
   position: relative;
+  /* Its own stacking context, so the sky can sit behind everything in it. */
+  isolation: isolate;
   --cat: 96px;
   color: var(--hc-ink);
 }
 @media (min-width: 900px) {
   .hc { --cat: 128px; }
+}
+
+/* ----------------------------- The sky ----------------------------- */
+/* Pixel clouds drifting from left to right behind the page. Each is an SVG of rectangles drawn
+   in hovercat.astro. They all run one animation, --hc-x counting from nothing to a screen's
+   width and a bit; a cloud adds where it started (--x0), wraps round with mod(), and snaps to
+   the cat's pixel with round(), so it moves a pixel at a time and never sits between two.
+   The night section has a background of its own, so the clouds pass behind it unseen. */
+@property --hc-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.hc-sky { position: absolute; inset: 0; z-index: -1; overflow: clip; pointer-events: none; }
+.hc-cloud {
+  --k: 1;
+  position: absolute;
+  left: 0;
+  width: calc(var(--w) * var(--k));
+  height: calc(var(--h) * var(--k));
+  max-width: none;
+  transform: translateX(calc(round(down, mod(var(--x0) + var(--hc-x), 100vw + 360px), var(--u)) - 340px));
+  animation: hc-drift var(--t) linear infinite;
+}
+.hc-cloud__lit { fill: var(--hc-snow); }
+.hc-cloud__shade { fill: #d0dcef; }
+@keyframes hc-drift {
+  to { --hc-x: calc(100vw + 360px); }
+}
+/* A browser without mod() leaves the clouds where they start. */
+@supports not (width: mod(10px, 3px)) {
+  .hc-cloud { left: var(--x0); transform: none; animation: none; }
 }
 
 /* ----------------------------- The cat ----------------------------- */
@@ -117,7 +151,9 @@ body.page-hovercat {
   text-wrap: balance;
   width: fit-content;
 }
-h1.hc-display { font-size: clamp(4.5rem, 9.6vw, 8.5rem); max-width: 6.6em; }
+/* The headline is the cats' name: two short words, set as large as the screen allows. */
+h1.hc-display { font-size: clamp(4.75rem, 21vw, 13rem); }
+.hc-lead.hc-hero__tagline { font-size: clamp(1.25rem, 2.3vw, 1.7rem); line-height: 1.35; font-weight: 500; color: var(--hc-ink); max-width: 44ch; }
 h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
 .hc-lead { margin-top: 20px; font-size: clamp(1.08rem, 1.5vw, 1.3rem); line-height: 1.5; color: var(--ink-2); max-width: 46ch; }
 .hc kbd { font: inherit; font-weight: 600; white-space: nowrap; }
@@ -345,6 +381,7 @@ h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
   .hc-faq { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
+  .hc-cloud { --k: 0.5; }
   .hc-desk { --cat: 64px; gap: calc(var(--u) * 4); padding-left: calc(var(--u) * 3); padding-right: calc(var(--u) * 3); padding-bottom: calc(var(--u) * 4); }
   .hc-desk__win .hc-window__body { min-height: 96px; padding: 12px; gap: 8px; }
   .hc-desk__dock { width: 86%; height: calc(var(--u) * 10); gap: calc(var(--u) * 2); }
@@ -364,6 +401,7 @@ h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
 
 @media (prefers-reduced-motion: reduce) {
   .hc-sprite--sleep, .hc-sprite--point, .hc-coat .hc-sprite { animation: none !important; }
+  .hc-cloud { animation: none; }
   /* The heart still shows, but stays where it is. */
   .hc-heart { animation: hc-heart-still 0.9s steps(1) forwards; }
 }
