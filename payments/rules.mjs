@@ -115,7 +115,8 @@ export const PLATFORMS = {
 /** "Instagram, YouTube, TikTok, X, Facebook, LinkedIn or Threads". */
 export const platformList = new Intl.ListFormat('en-GB', { type: 'disjunction' }).format([...new Set(Object.values(PLATFORMS))]);
 
-export const MAX_POST_URL = 300;
+// Razorpay keeps the link in the refund's notes, and a note holds 256 characters at most.
+export const MAX_POST_URL = 250;
 
 /** The link as it is checked and stored. */
 export const tidyPost = (raw) => String(raw ?? '').trim();
@@ -134,6 +135,23 @@ export function platformOf(link) {
   // The site's front page is not a post.
   if (url.pathname.replace(/\/+$/, '') === '') return null;
   return PLATFORMS[host];
+}
+
+/**
+ * One post, however its link was written: with or without www, a trailing slash or the
+ * tracking a share button adds. Two links with the same key are the same post. YouTube keeps
+ * its video id, which lives in the query.
+ */
+export function postKey(link) {
+  let url;
+  try {
+    url = new URL(link);
+  } catch {
+    return String(link).toLowerCase();
+  }
+  const host = url.hostname.toLowerCase().replace(/^(www|m|mobile|vm|vt)\./, '');
+  const video = host === 'youtube.com' ? url.searchParams.get('v') : null;
+  return `${host}${url.pathname.replace(/\/+$/, '')}${video ? `?v=${video}` : ''}`;
 }
 
 /** What is wrong with a tidied link, in words for the buyer, or null when it will do. */

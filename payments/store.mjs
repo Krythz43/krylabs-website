@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { PRODUCTS, productFor, itemFor, rupees, cashbackFor, CASHBACK, tidyPost, postProblem, platformOf, VERSION } from './rules.mjs';
+import { PRODUCTS, productFor, itemFor, rupees, cashbackFor, CASHBACK, tidyPost, postProblem, postKey, platformOf, VERSION } from './rules.mjs';
 import { makeGoogleVerifier } from './google.mjs';
 import { makeSessions } from './session.mjs';
 
@@ -19,6 +19,8 @@ const MAX_BUILD = 95 * 1024 * 1024;
 const OPEN_FOR = 30 * 60_000;
 // How often an unfinished order may be checked against Razorpay when its buyer looks at their account.
 const SETTLE_EVERY = 30_000;
+// How often a paid order is checked against Razorpay for a refund made outside this service.
+const RECHECK_EVERY = 10 * 60_000;
 
 export function makeStore(ctx) {
   const { env, orders, newOrder, markCaptured, record, rzp, json, readJson, badBody, rateLimited, visitorOf, safeEqual, captureIfAuthorized, matchesOrder, KEY_ID, MODE, DATA_DIR } = ctx;
@@ -107,6 +109,11 @@ export function makeStore(ctx) {
       case 'release.deleted':
         releaseOf(e.product).builds.delete(e.version);
         break;
+      case 'refund.seen': {
+        const o = orders.get(e.order_id);
+        if (o) o.refunded = Math.max(o.refunded, e.refunded ?? 0);
+        break;
+      }
       case 'download':
         downloads.set(e.product, (downloads.get(e.product) ?? 0) + 1);
         break;
@@ -221,7 +228,9 @@ export function makeStore(ctx) {
         if (!paid) return false;
         const after = await captureIfAuthorized(paid, order);
         if (after.status !== 'captured' || !order.captured) return false;
-        await record('settled', { order_id: order.id, payment_id: after.id, offer: order.offer, status: after.status, amount: after.amount, paid_at: order.paid_at });
+        if (!(await record('settled', { order_id: order.id, payment_id: after.id, offer: order.offer, status: after.status, amount: after.amount, paid_at: order.paid_at }))) {
+          console.error(`LEDGER: settled for ${order.id} (${after.id}) was not written`);
+        }
         return true;
       } catch (err) {
         console.error(`settling ${order.id} failed:`, err.message);
@@ -233,6 +242,25 @@ export function makeStore(ctx) {
     return order.settling;
   }
   /** The newest order this account started for the product and has not paid, if it is recent enough. */
+  // A refund made by hand in Razorpay's dashboard reaches this service through the webhook, if
+  // the webhook is set to send refund events. So that a full refund closes the download either
+  // way, a paid order is also checked with Razorpay itself now and then, when its buyer comes
+  // for the download or opens their account. Razorpay being unreachable changes nothing.
+  async function recheck(order) {
+    if (!order?.captured || Date.now() - (order.checked_at ?? 0) < RECHECK_EVERY) return;
+    order.checked_at = Date.now();
+    try {
+      const payment = await rzp(`/payments/${encodeURIComponent(order.captured)}`);
+      const refunded = Number.isSafeInteger(payment.amount_refunded) ? payment.amount_refunded : 0;
+      if (refunded > order.refunded) {
+        order.refunded = refunded;
+        await record('refund.seen', { order_id: order.id, payment_id: order.captured, refunded });
+      }
+    } catch (err) {
+      console.error(`rechecking ${order.id} failed:`, err.message);
+    }
+  }
+
   const openOrder = (sub, id, within = OPEN_FOR) => {
     let newest = null;
     for (const o of orders.values()) {
@@ -304,7 +332,9 @@ export function makeStore(ctx) {
     if (!u) return json(res, 401, { error: 'Not signed in.' });
     for (const id of Object.keys(PRODUCTS)) {
       // A day covers a bank transfer that took its time.
-      const open = !owned(u.sub, id) && openOrder(u.sub, id, 24 * 3600_000);
+      const mine = owned(u.sub, id);
+      if (mine) await recheck(mine);
+      const open = !mine && openOrder(u.sub, id, 24 * 3600_000);
       if (open) await settle(open);
     }
     const products = Object.fromEntries(Object.keys(PRODUCTS).map((id) => [id, productFacts(u, id)]));
@@ -360,7 +390,7 @@ export function makeStore(ctx) {
           }),
         });
         const at = new Date().toISOString();
-        const made = { at, order_id: order.id, receipt, offer: id, amount: order.amount, currency: order.currency, name: u.name, email: u.email, user: u.sub, ...(via && { via }) };
+        const made = { at, mode: MODE, order_id: order.id, receipt, offer: id, amount: order.amount, currency: order.currency, name: u.name, email: u.email, user: u.sub, ...(via && { via }) };
         if (!(await record('order.created', made))) return null;
         const o = newOrder(order.id, order.amount, order.currency, id, { user: u.sub, email: u.email, name: u.name, via, at });
         orders.set(order.id, o);
@@ -392,6 +422,7 @@ export function makeStore(ctx) {
     if (!product) return json(res, 404, { error: 'Not found.' });
     const u = userOf(req);
     if (!u) return refuse(401, 'Sign in to download.', '/account/');
+    await recheck(owned(u.sub, id));
     if (!owned(u.sub, id)) return refuse(403, `This account has not bought ${product.name}.`, product.page);
     const b = currentBuild(id);
     if (!b) return refuse(503, `${product.name} has no build to download yet.`, '/account/');
@@ -423,8 +454,9 @@ export function makeStore(ctx) {
       if (start > end || start >= stat.size) return res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }).end();
     }
 
-    // Counted once per download: not for a look at the headers, nor for each part of a resumed one.
-    if (start === 0 && req.method === 'GET') {
+    // Counted, and written down, once per download: not for a look at the headers, and not for
+    // each part of one that is fetched in pieces.
+    if (req.method === 'GET' && start === 0 && end === stat.size - 1) {
       downloads.set(id, (downloads.get(id) ?? 0) + 1);
       void record('download', { product: id, version: b.version, user: u.sub });
     }
@@ -478,16 +510,20 @@ export function makeStore(ctx) {
     if (last?.state === 'paid') return json(res, 409, { error: 'Your cashback has already been paid.' });
     if (order.refunded > 0) return json(res, 409, { error: 'This purchase has already had money refunded, so there is no cashback left to claim.' });
     if (tries.length >= CASHBACK.maxTries) return json(res, 409, { error: `You have sent ${CASHBACK.maxTries} posts for this purchase. Write to ${CONTACT} and we will look again.` });
-    // One post earns one cashback, whoever sends it in.
+    // One post earns one cashback, whoever sends it in, and however its link is written.
+    const key = postKey(url);
     for (const c of claims.values()) {
-      if (c.url === url && c.state !== 'rejected' && c.user !== u.sub) return json(res, 409, { error: 'That post has already been used for a cashback.' });
+      if (postKey(c.url) === key && c.state !== 'rejected' && c.user !== u.sub) return json(res, 409, { error: 'That post has already been used for a cashback.' });
     }
 
+    // Counted from this moment, before anything is awaited: a second request arriving while this
+    // one is being written down finds a claim already waiting, so one purchase never has two.
     const c = { id: `cb_${crypto.randomBytes(5).toString('hex')}`, user: u.sub, order_id: order.id, url, platform: platformOf(url), state: 'pending', at: new Date().toISOString() };
+    claims.set(c.id, c);
     if (!(await record('claim.created', { at: c.at, claim_id: c.id, user: c.user, order_id: c.order_id, url: c.url, platform: c.platform }))) {
+      claims.delete(c.id);
       return json(res, 503, { error: 'Could not save that for a moment. Please try again shortly.' });
     }
-    claims.set(c.id, c);
     json(res, 200, { cashback: cashbackOf(order) });
   }
 
@@ -519,9 +555,14 @@ export function makeStore(ctx) {
     }
     if (body.action !== 'approve') return json(res, 400, { error: 'Approve or reject.' });
     if (!order?.captured) return json(res, 409, { error: 'The purchase behind this claim has no captured payment.' });
+    // One cashback for a purchase, whatever claims it has collected.
+    if (claimsOf(order.id).some((other) => other.state === 'paid')) return json(res, 409, { error: 'This purchase has already had its cashback.' });
+    if (order.settling_claim) return json(res, 409, { error: 'A claim on this purchase is being settled right now.' });
 
-    // Held for the whole exchange with Razorpay, so two presses cannot refund twice.
+    // Held for the whole exchange with Razorpay, on the claim and on the purchase, so neither two
+    // presses nor two claims on one purchase can refund twice.
     c.busy = true;
+    order.settling_claim = true;
     try {
       const paymentId = order.captured;
       const amount = cashbackFor(order.amount);
@@ -533,7 +574,10 @@ export function makeStore(ctx) {
         const { items = [] } = await rzp(`/payments/${encodeURIComponent(paymentId)}/refunds`);
         refund = items.find((r) => r.notes?.claim === c.id);
         if (!refund) {
-          order.refunded = Math.max(order.refunded, payment.amount_refunded);
+          if (payment.amount_refunded > order.refunded) {
+            order.refunded = payment.amount_refunded;
+            void record('refund.seen', { order_id: order.id, payment_id: paymentId, refunded: order.refunded });
+          }
           return json(res, 409, { error: `${rupees(payment.amount_refunded)} has already been refunded on this payment outside this claim. Reject the claim, or settle it by hand in Razorpay.` });
         }
       } else {
@@ -555,6 +599,7 @@ export function makeStore(ctx) {
       return json(res, 502, { error: `Razorpay did not make the refund: ${err.message}` });
     } finally {
       c.busy = false;
+      order.settling_claim = false;
     }
   }
 
@@ -667,7 +712,7 @@ export function makeStore(ctx) {
               out.once('drain', () => req.resume());
             }
           });
-          req.on('end', () => out.end(resolve));
+          req.on('end', () => out.end((err) => (err ? reject(err) : resolve())));
           // Closed before the whole body arrived: the sender gave up, or the line dropped.
           req.on('close', () => req.complete || reject(Object.assign(new Error('the upload was cut off'), { status: 400 })));
           req.on('error', reject);
@@ -681,7 +726,9 @@ export function makeStore(ctx) {
         return json(res, err.status ?? 500, { error: err.status ? `The upload did not arrive whole: ${err.message}. Nothing was changed.` : 'Could not save the file. Nothing was changed.' });
       }
       const sha256 = hash.digest('hex');
-      if (size !== declared) {
+      // What is on the disk, not what went past: a write that failed quietly shows up here.
+      const written = (await fs.promises.stat(tmp)).size;
+      if (size !== declared || written !== declared) {
         await discard();
         return json(res, 400, { error: `Only ${size} of ${declared} bytes arrived. Nothing was changed; try again.` });
       }
@@ -707,6 +754,8 @@ export function makeStore(ctx) {
       return json(res, 200, { build, published, ...buildsOf(id) });
     } finally {
       uploading = false;
+      // Moved into place by now if it was kept; anything still here is a file nobody wants.
+      await discard().catch(() => {});
     }
   }
 

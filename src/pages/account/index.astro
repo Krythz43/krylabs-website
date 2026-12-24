@@ -60,7 +60,7 @@ import { site } from '../../lib/site';
 
   <script>
     import { api, getMe, googleButton, signOut, megabytes, day, contact, h, type Me, type Purchase, type ProductFacts, type Cashback } from '../../scripts/store';
-    import { money, rupees, postProblem, tidyPost, CASHBACK, PRODUCTS, platformList } from '../../../payments/rules.mjs';
+    import { money, rupees, postProblem, tidyPost, CASHBACK, PRODUCTS, MAX_POST_URL, platformList } from '../../../payments/rules.mjs';
 
     const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
     const loading = $('.js-loading');
@@ -133,7 +133,7 @@ import { site } from '../../lib/site';
       box.append(
         h('p', {}, `Post a video of your cat on your Mac to ${platformList}. Paste the link to the post here, and we refund half of what you paid to the same card or UPI.`),
       );
-      const input = h('input', { type: 'url', name: 'url', inputmode: 'url', autocomplete: 'off', placeholder: 'https://www.instagram.com/reel/…', maxlength: 300, required: true, 'aria-label': 'Link to your post' });
+      const input = h('input', { type: 'url', name: 'url', inputmode: 'url', autocomplete: 'off', placeholder: 'https://www.instagram.com/reel/…', maxlength: MAX_POST_URL, required: true, 'aria-label': 'Link to your post' });
       const button = h('button', { type: 'submit', class: 'btn', 'data-e': 'cashback-send' }, 'Send for review');
       const status = h('p', { class: 'account__status', role: 'status', 'aria-live': 'polite' });
       const form = h('form', { class: 'cashback__form', novalidate: true }, input, button);

@@ -498,7 +498,36 @@ test('a cashback claim needs a purchase and a link to a real post', async () => 
   const copy = await post('cashback', { url: 'https://www.instagram.com/reel/Cabc123/' }, { cookie: await as(ben) });
   assert.equal(copy.status, 409);
   assert.match(copy.body.error, /already been used/);
+  // The same post is the same post, however its link is dressed.
+  for (const url of ['https://instagram.com/reel/Cabc123', 'https://m.instagram.com/reel/Cabc123/?igsh=MWx5&utm_source=share#top']) {
+    assert.equal((await post('cashback', { url }, { cookie: await as(ben) })).status, 409, url);
+  }
   assert.equal(refunds.length, 0);
+});
+
+test('one purchase never has two claims waiting, however fast they are sent', async () => {
+  const gita = { sub: '1007', email: 'gita@example.com', name: 'Gita Menon' };
+  const { cookie } = await buyFor(gita);
+  const sent = await Promise.all([1, 2, 3, 4, 5].map((n) => post('cashback', { url: `https://youtu.be/gita-video-${n}` }, { cookie })));
+  assert.deepEqual(sent.map((r) => r.status).sort(), [200, 409, 409, 409, 409]);
+  const waiting = (await get('admin', { cookie: await as(owner) })).body.claims.filter((c) => c.buyer.email === 'gita@example.com');
+  assert.equal(waiting.length, 1);
+  // Turned down here so the tests that follow find the claims they expect.
+  await post('admin/claim', { id: waiting[0].id, action: 'reject', reason: 'Only here to prove a point.' }, { cookie: await as(owner) });
+});
+
+test('a refund of a second payment on the order does not take the download from the one who paid', async () => {
+  const hari = { sub: '1008', email: 'hari@example.com', name: 'Hari Das' };
+  const { cookie, order } = await buyFor(hari);
+  // A UPI request approved late, after the card had already paid: Razorpay sends it back.
+  const late = { id: 'pay_lateupi01', order_id: order.id, amount: PRICE, currency: 'INR', status: 'refunded', method: 'upi', amount_refunded: PRICE };
+  payments.set(late.id, late);
+  assert.equal((await webhook('refund.processed', late, { refund: { entity: { id: 'rfnd_late', amount: PRICE, payment_id: late.id } } })).status, 200);
+  assert.equal((await hovercat(hari)).owned, true);
+  assert.equal((await get('download/hovercat', { cookie })).status, 200);
+  await stop(proc);
+  await startServer();
+  assert.equal((await get('download/hovercat', { cookie })).status, 200);
 });
 
 test('approving a claim refunds half the price to the payment, once', async () => {
@@ -599,6 +628,21 @@ test('a purchase refunded in full no longer opens the download', async () => {
   assert.equal((await hovercat(asha)).owned, true);
 });
 
+test('a full refund made in Razorpay closes the download even when no webhook says so', async () => {
+  const person = { sub: '1006', email: 'farid@example.com', name: 'Farid Khan' };
+  const { cookie, paymentId } = await buyFor(person);
+  // Refunded by hand in Razorpay's dashboard, on an account whose webhook sends no refund events.
+  Object.assign(payments.get(paymentId), { status: 'refunded', amount_refunded: PRICE });
+  assert.equal((await get('download/hovercat', { cookie })).status, 403);
+  const me = (await get('me', { cookie })).body;
+  assert.deepEqual([me.products.hovercat.owned, me.purchases[0].state], [false, 'refunded']);
+  // And it stays closed after a restart, without asking Razorpay again.
+  payments.get(paymentId).amount_refunded = 0;
+  await stop(proc);
+  await startServer();
+  assert.equal((await get('download/hovercat', { cookie })).status, 403);
+});
+
 // ------------------------------------------------------------------ the rest of the account
 
 test('a buyer who came through another buyer\'s link is counted for them', async () => {
@@ -633,8 +677,8 @@ test('the owner sees sales, claims and builds; nobody else does', async () => {
   assert.equal((await get('admin', { cookie: await as(ben) })).status, 403);
   const res = await get('admin', { cookie: await as(owner) });
   assert.equal(res.status, 200);
-  assert.equal(res.body.totals.INR.count, 4);
-  assert.equal(res.body.totals.INR.paid, 4 * PRICE);
+  assert.equal(res.body.totals.INR.count, 7);
+  assert.equal(res.body.totals.INR.paid, 7 * PRICE);
   assert.equal(res.body.releases.hovercat.current, '1.0.0');
   assert.ok(res.body.releases.hovercat.downloads >= 4);
   assert.deepEqual(res.body.claims.map((c) => c.state).filter((s) => s === 'paid').length, 2);
@@ -675,6 +719,28 @@ test('a build whose file has gone missing is not offered as a download', async (
   assert.equal(res.status, 409);
   fs.renameSync(path.join(dataDir, 'held.dmg'), path.join(dataDir, 'releases', 'hovercat', 'HoverCat-1.1.0.dmg'));
   assert.equal((await get('download/hovercat', { cookie: await as(asha) })).status, 200);
+});
+
+test('a purchase made on live keys is not a purchase on test keys', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'krylabs-store-mode-'));
+  const line = (o) => JSON.stringify({ at: '2026-12-01T10:00:00.000Z', ...o }) + '\n';
+  fs.writeFileSync(
+    path.join(dir, 'invoice-payments.jsonl'),
+    line({ event: 'user.seen', sub: asha.sub, email: asha.email, name: asha.name }) +
+      line({ event: 'order.created', mode: 'live', order_id: 'order_live1', offer: 'hovercat', amount: PRICE, currency: 'INR', user: asha.sub, email: asha.email }) +
+      line({ event: 'verify.ok', order_id: 'order_live1', payment_id: 'pay_live1', offer: 'hovercat', status: 'captured' }) +
+      line({ event: 'user.seen', sub: ben.sub, email: ben.email, name: ben.name }) +
+      line({ event: 'order.created', mode: 'test', order_id: 'order_test1', offer: 'hovercat', amount: PRICE, currency: 'INR', user: ben.sub, email: ben.email }) +
+      line({ event: 'verify.ok', order_id: 'order_test1', payment_id: 'pay_test1', offer: 'hovercat', status: 'captured' }),
+  );
+  const { child, url } = await start({ DATA_DIR: dir });
+  try {
+    assert.deepEqual((await get('me', { at: url, cookie: await as(asha) })).body.purchases, []);
+    assert.equal((await get('me', { at: url, cookie: await as(ben) })).body.purchases.length, 1);
+  } finally {
+    await stop(child);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('without Google set up the account routes are off, and /pay/ carries on', async () => {

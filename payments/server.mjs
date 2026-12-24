@@ -206,7 +206,11 @@ function captureIfAuthorized(payment, order) {
     if (!order.captured) {
       const { items = [] } = await rzp(`/orders/${encodeURIComponent(order.id)}/payments`);
       const earlier = items.find((p) => p.status === 'captured')?.id;
-      if (earlier) markCaptured(order, earlier);
+      if (earlier) {
+        markCaptured(order, earlier);
+        // Written down, or a restart would forget that this order was ever paid.
+        void record('settled', { order_id: order.id, payment_id: earlier, offer: order.offer, status: 'captured', paid_at: order.paid_at });
+      }
     }
     if (order.captured && order.captured !== payment.id) {
       console.error(`not capturing ${payment.id}: ${order.id} already has ${order.captured} captured`);
@@ -264,7 +268,7 @@ async function createOrder(req, res) {
     });
     // `at` is given here, not left to record(), so the order in memory and the line on disk agree.
     const at = new Date().toISOString();
-    const facts = { at, order_id: order.id, receipt, offer, amount: order.amount, currency: order.currency, name, email, phone };
+    const facts = { at, mode: MODE, order_id: order.id, receipt, offer, amount: order.amount, currency: order.currency, name, email, phone };
     if (!(await record('order.created', facts))) {
       return json(res, 503, { error: 'Payments are down for a moment. Please try again shortly.' });
     }
@@ -368,9 +372,12 @@ async function webhook(req, res) {
   const facts = { payment_id: p.id, order_id: known.id, offer: known.offer, amount: p.amount };
   // A refund event carries the payment as it now stands, with how much of it has gone back.
   // An order refunded in full no longer opens its download (store.mjs).
-  const refunded = Number.isSafeInteger(p.amount_refunded) ? p.amount_refunded : undefined;
-  if (refunded !== undefined) known.refunded = Math.max(known.refunded, refunded);
   if (p.status === 'captured' && matchesOrder(p, known)) markCaptured(known, p.id);
+  // Only on the payment this order was captured with. An order can collect a second payment (a
+  // UPI request approved late) that Razorpay or the owner then refunds; that refund is not a
+  // refund of the purchase, and must not take the download away from someone who paid.
+  const refunded = p.id === known.captured && Number.isSafeInteger(p.amount_refunded) ? p.amount_refunded : undefined;
+  if (refunded !== undefined) known.refunded = Math.max(known.refunded, refunded);
   const paidAt = () => (known.captured === p.id ? known.paid_at : undefined);
   void record('webhook', { type: evt.event, ...facts, status: p.status, refund_id: evt.payload?.refund?.entity?.id, refunded, paid_at: paidAt() });
   json(res, 200, { ok: true });
@@ -402,6 +409,10 @@ try {
       console.error('ledger: skipping a corrupt line'); // one bad line must not lose the rest
       continue;
     }
+    // An order made on test keys is not an order once the service runs on live ones (and the
+    // other way round): a purchase paid with a test card must not become a real one. Lines from
+    // before orders said which keys made them are kept.
+    if (e.event === 'order.created' && e.mode && e.mode !== MODE) continue;
     // Lines from the invoice days carry no currency or offer: those orders were in rupees.
     if (e.event === 'order.created') orders.set(e.order_id, newOrder(e.order_id, e.amount, e.currency ?? 'INR', e.offer ?? `invoice ${e.invoice}`, e));
     store.replay(e);
@@ -414,7 +425,12 @@ try {
   const { users, claims } = store.stats();
   console.log(`replayed ${orders.size} orders, ${users} accounts and ${claims} cashback claims from the ledger`);
 } catch (err) {
-  if (err.code !== 'ENOENT') console.error('ledger replay failed:', err.message);
+  // No ledger yet is a first start. A ledger that is there and cannot be read is not: starting
+  // empty would forget every order and every buyer, so stop and let that be noticed.
+  if (err.code !== 'ENOENT') {
+    console.error('FATAL: the ledger could not be replayed:', err.message);
+    process.exit(1);
+  }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -441,8 +457,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 // Node gives a whole request five minutes to arrive by default. A build uploaded over a slow
-// line can take longer, and nothing else here is big enough to notice.
-server.requestTimeout = 30 * 60_000;
+// line can take longer; ten covers 95 MB at about 1.3 megabits a second.
+server.requestTimeout = 10 * 60_000;
 
 server.listen(PORT, HOST, () => {
   console.log(`krylabs payments listening on ${HOST}:${PORT} [${MODE} keys]`);

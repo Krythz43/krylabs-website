@@ -248,8 +248,10 @@ can download. A buyer signs in with Google, pays through Razorpay, and finds the
   cannot make a signed-in visitor's browser act for them. The cookie is also `SameSite=Lax`.
 - **A payment the page never confirmed** still counts: the webhook captures it, and failing that
   the order is checked with Razorpay when its buyer next opens their account.
-- **A purchase refunded in full** (in Razorpay's dashboard, say) loses its download when the
-  refund's webhook arrives. Half back as cashback does not.
+- **A purchase refunded in full** (in Razorpay's dashboard, say) loses its download: when the
+  refund's webhook arrives, or, if the webhook sends no refund events, when the service next
+  checks the payment with Razorpay itself, which it does when the buyer comes for the download
+  or opens their account (at most every ten minutes). Half back as cashback does not.
 - Everything is rebuilt from the ledger on start: accounts, purchases, claims and builds.
 
 **Environment** (in `/etc/krylabs-pay.env` on the droplet, beside the Razorpay keys)
