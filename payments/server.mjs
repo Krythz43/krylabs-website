@@ -1,4 +1,6 @@
-// Payments for krylabs.com/pay/, through Razorpay: the fixed-price offers in payments/rules.mjs.
+// Payments for krylabs.com, through Razorpay: the fixed-price offers on /pay/ and the products
+// sold from an account (HoverCat), all priced in payments/rules.mjs. The account side, which is
+// Google sign-in, purchases, the gated download and the video cashback, lives in payments/store.mjs.
 //
 // The site is static files. Creating a Razorpay order needs the key secret, which must never
 // reach a browser, so this small service holds it. Caddy proxies /pay/api/* here.
@@ -12,6 +14,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { CURRENCY, offerFor, tidy, problemWith } from './rules.mjs';
+import { makeStore } from './store.mjs';
 
 const PORT = Number(process.env.PORT) || 3073;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -42,8 +45,31 @@ const LEDGER = path.join(DATA_DIR, 'invoice-payments.jsonl');
 // valid (order, payment, signature) triple could be replayed against us.
 //   paid:     false, 'checking' while a confirmation is with Razorpay, or true once confirmed
 //   captured: the id of the payment captured against it, so a second is never captured
-const orders = new Map(); // order_id -> { id, amount, currency, offer, paid, captured, lock }
-const newOrder = (id, amount, currency, offer) => ({ id, amount, currency, offer, paid: false, captured: null, lock: Promise.resolve() });
+//   user, email, name: who bought it (an offer from /pay/ has no user, only the email typed there)
+//   via:      the share code of the buyer whose link brought this one
+//   at, paid_at: when the order was made, and when its payment was captured
+//   refunded: how much has gone back to the payer, in the currency's smallest unit
+const orders = new Map(); // order_id -> the order
+const newOrder = (id, amount, currency, offer, who = {}) => ({
+  id,
+  amount,
+  currency,
+  offer,
+  paid: false,
+  captured: null,
+  lock: Promise.resolve(),
+  user: who.user ?? null,
+  email: who.email ?? null,
+  name: who.name ?? null,
+  via: who.via ?? null,
+  at: who.at ?? null,
+  paid_at: null,
+  refunded: 0,
+});
+const markCaptured = (order, paymentId, at = new Date().toISOString()) => {
+  order.captured ??= paymentId;
+  order.paid_at ??= at;
+};
 
 // Resolves to false when the line could not be written. An order is only handed to a payer once
 // it is on disk, since the ledger is how this service remembers its orders across a restart.
@@ -56,28 +82,6 @@ async function record(event, payload) {
     console.error('ledger write failed:', err.message);
     return false;
   }
-}
-
-try {
-  for (const line of fs.readFileSync(LEDGER, 'utf8').split('\n')) {
-    if (!line) continue;
-    let e;
-    try {
-      e = JSON.parse(line);
-    } catch {
-      console.error('ledger: skipping a corrupt line'); // one bad line must not lose the rest
-      continue;
-    }
-    // Lines from the invoice days carry no currency or offer: those orders were in rupees.
-    if (e.event === 'order.created') orders.set(e.order_id, newOrder(e.order_id, e.amount, e.currency ?? 'INR', e.offer ?? `invoice ${e.invoice}`));
-    const o = orders.get(e.order_id);
-    if (!o) continue;
-    if (e.event === 'verify.ok') o.paid = true;
-    if (['verify.ok', 'webhook', 'webhook.capture'].includes(e.event) && e.status === 'captured') o.captured ??= e.payment_id;
-  }
-  console.log(`replayed ${orders.size} orders from the ledger`);
-} catch (err) {
-  if (err.code !== 'ENOENT') console.error('ledger replay failed:', err.message);
 }
 
 // ---------------------------------------------------------------- helpers
@@ -149,8 +153,9 @@ async function rzp(route, init = {}) {
 // key cannot be used to spam Razorpay, on confirmations so nobody can grind the ledger.
 // There is deliberately no cap across all visitors, which one attacker could fill for everyone.
 const WINDOW = 60_000;
-const hits = { order: new Map(), verify: new Map() };
-const LIMITS = { order: 8, verify: 20 }; // per WINDOW
+// `download` is counted per account, and is generous because a download manager fetches in parts.
+const LIMITS = { order: 8, verify: 20, signin: 10, claim: 6, download: 30 }; // per WINDOW
+const hits = Object.fromEntries(Object.keys(LIMITS).map((kind) => [kind, new Map()]));
 function rateLimited(kind, visitor, now = Date.now()) {
   const mine = (hits[kind].get(visitor) || []).filter((t) => now - t < WINDOW);
   if (mine.length >= LIMITS[kind]) return true;
@@ -193,14 +198,19 @@ const matchesOrder = (p, order) => p.order_id === order.id && p.amount === order
 // order (a UPI request approved after the payer switched to a card) is left for Razorpay to
 // refund. Resolves to the payment as it stands afterwards.
 function captureIfAuthorized(payment, order) {
-  if (payment.status === 'captured' && matchesOrder(payment, order)) order.captured ??= payment.id;
+  if (payment.status === 'captured' && matchesOrder(payment, order)) markCaptured(order, payment.id);
   if (payment.status !== 'authorized' || !matchesOrder(payment, order)) return Promise.resolve(payment);
 
   const run = order.lock.then(async () => {
     const route = `/payments/${encodeURIComponent(payment.id)}`;
     if (!order.captured) {
       const { items = [] } = await rzp(`/orders/${encodeURIComponent(order.id)}/payments`);
-      order.captured = items.find((p) => p.status === 'captured')?.id ?? null;
+      const earlier = items.find((p) => p.status === 'captured')?.id;
+      if (earlier) {
+        markCaptured(order, earlier);
+        // Written down, or a restart would forget that this order was ever paid.
+        void record('settled', { order_id: order.id, payment_id: earlier, offer: order.offer, status: 'captured', paid_at: order.paid_at });
+      }
     }
     if (order.captured && order.captured !== payment.id) {
       console.error(`not capturing ${payment.id}: ${order.id} already has ${order.captured} captured`);
@@ -214,7 +224,7 @@ function captureIfAuthorized(payment, order) {
       console.error(`capture of ${payment.id} failed:`, err.message); // often auto-capture got there first
       after = await rzp(route);
     }
-    if (after.status === 'captured') order.captured = after.id;
+    if (after.status === 'captured') markCaptured(order, after.id);
     return after;
   });
   order.lock = run.catch(() => {});
@@ -256,11 +266,13 @@ async function createOrder(req, res) {
         notes: { source: 'krylabs.com/pay', offer, name, email, phone },
       }),
     });
-    const facts = { order_id: order.id, receipt, offer, amount: order.amount, currency: order.currency, name, email, phone };
+    // `at` is given here, not left to record(), so the order in memory and the line on disk agree.
+    const at = new Date().toISOString();
+    const facts = { at, mode: MODE, order_id: order.id, receipt, offer, amount: order.amount, currency: order.currency, name, email, phone };
     if (!(await record('order.created', facts))) {
       return json(res, 503, { error: 'Payments are down for a moment. Please try again shortly.' });
     }
-    orders.set(order.id, newOrder(order.id, order.amount, order.currency, offer));
+    orders.set(order.id, newOrder(order.id, order.amount, order.currency, offer, { name, email, at }));
     return json(res, 200, { id: order.id, amount: order.amount, currency: order.currency, key_id: KEY_ID });
   } catch (err) {
     console.error('order failed:', err.message);
@@ -316,7 +328,7 @@ async function verify(req, res) {
       known.paid = true;
       // The money is in either way, so the payer hears so; but without this line a restart would
       // forget the order was confirmed, so a failure here is worth shouting about.
-      if (!(await record('verify.ok', facts))) console.error(`LEDGER: verify.ok for ${paymentId} (${known.offer}) was not written`);
+      if (!(await record('verify.ok', { ...facts, paid_at: known.paid_at }))) console.error(`LEDGER: verify.ok for ${paymentId} (${known.offer}) was not written`);
       return json(res, 200, { ok: true, payment_id: paymentId, amount: payment.amount, currency: payment.currency, offer: known.offer });
     }
     known.paid = false;
@@ -358,7 +370,16 @@ async function webhook(req, res) {
   const known = p && orders.get(p.order_id);
   if (!known) return json(res, 200, { ok: true, ignored: true });
   const facts = { payment_id: p.id, order_id: known.id, offer: known.offer, amount: p.amount };
-  void record('webhook', { type: evt.event, ...facts, status: p.status, refund_id: evt.payload?.refund?.entity?.id });
+  // A refund event carries the payment as it now stands, with how much of it has gone back.
+  // An order refunded in full no longer opens its download (store.mjs).
+  if (p.status === 'captured' && matchesOrder(p, known)) markCaptured(known, p.id);
+  // Only on the payment this order was captured with. An order can collect a second payment (a
+  // UPI request approved late) that Razorpay or the owner then refunds; that refund is not a
+  // refund of the purchase, and must not take the download away from someone who paid.
+  const refunded = p.id === known.captured && Number.isSafeInteger(p.amount_refunded) ? p.amount_refunded : undefined;
+  if (refunded !== undefined) known.refunded = Math.max(known.refunded, refunded);
+  const paidAt = () => (known.captured === p.id ? known.paid_at : undefined);
+  void record('webhook', { type: evt.event, ...facts, status: p.status, refund_id: evt.payload?.refund?.entity?.id, refunded, paid_at: paidAt() });
   json(res, 200, { ok: true });
 
   // A payer who closes the tab before the page confirms leaves an authorized payment that only
@@ -366,20 +387,59 @@ async function webhook(req, res) {
   // A payment.captured event just teaches the order which payment it has.
   try {
     const after = await captureIfAuthorized(p, known);
-    if (evt.event === 'payment.authorized') void record('webhook.capture', { ...facts, status: after.status });
+    if (evt.event === 'payment.authorized') void record('webhook.capture', { ...facts, status: after.status, paid_at: paidAt() });
   } catch (err) {
     console.error(`webhook capture of ${p.id} failed:`, err.message);
     void record('webhook.capture', { ...facts, error: err.message });
   }
 }
 
-// ---------------------------------------------------------------- server
+// ---------------------------------------------------------------- start
+// Accounts and what is bought from them. Off (its routes answer 503) until GOOGLE_CLIENT_ID and
+// SESSION_SECRET are set, so the offers on /pay/ never depend on it.
+const store = makeStore({ env: process.env, orders, newOrder, markCaptured, record, rzp, json, readJson, badBody, rateLimited, visitorOf, safeEqual, captureIfAuthorized, matchesOrder, KEY_ID, MODE, DATA_DIR });
+
+try {
+  for (const line of fs.readFileSync(LEDGER, 'utf8').split('\n')) {
+    if (!line) continue;
+    let e;
+    try {
+      e = JSON.parse(line);
+    } catch {
+      console.error('ledger: skipping a corrupt line'); // one bad line must not lose the rest
+      continue;
+    }
+    // An order made on test keys is not an order once the service runs on live ones (and the
+    // other way round): a purchase paid with a test card must not become a real one. Lines from
+    // before orders said which keys made them are kept.
+    if (e.event === 'order.created' && e.mode && e.mode !== MODE) continue;
+    // Lines from the invoice days carry no currency or offer: those orders were in rupees.
+    if (e.event === 'order.created') orders.set(e.order_id, newOrder(e.order_id, e.amount, e.currency ?? 'INR', e.offer ?? `invoice ${e.invoice}`, e));
+    store.replay(e);
+    const o = orders.get(e.order_id);
+    if (!o) continue;
+    if (e.event === 'verify.ok') o.paid = true;
+    if (['verify.ok', 'webhook', 'webhook.capture', 'settled'].includes(e.event) && e.status === 'captured') markCaptured(o, e.payment_id, e.paid_at ?? e.at);
+    if (e.event === 'webhook' && typeof e.refunded === 'number') o.refunded = Math.max(o.refunded, e.refunded);
+  }
+  const { users, claims } = store.stats();
+  console.log(`replayed ${orders.size} orders, ${users} accounts and ${claims} cashback claims from the ledger`);
+} catch (err) {
+  // No ledger yet is a first start. A ledger that is there and cannot be read is not: starting
+  // empty would forget every order and every buyer, so stop and let that be noticed.
+  if (err.code !== 'ENOENT') {
+    console.error('FATAL: the ledger could not be replayed:', err.message);
+    process.exit(1);
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   try {
-    const route = `${req.method} ${new URL(req.url, 'http://localhost').pathname}`;
+    const url = new URL(req.url, 'http://localhost');
+    const route = `${req.method} ${url.pathname}`;
     switch (route) {
       case 'GET /pay/api/health':
-        return json(res, 200, { ok: true, mode: MODE, webhook: Boolean(WEBHOOK_SECRET) });
+        return json(res, 200, { ok: true, mode: MODE, webhook: Boolean(WEBHOOK_SECRET), accounts: store.enabled });
       case 'POST /pay/api/order':
         return await createOrder(req, res);
       case 'POST /pay/api/verify':
@@ -387,6 +447,7 @@ const server = http.createServer(async (req, res) => {
       case 'POST /pay/api/webhook':
         return await webhook(req, res);
       default:
+        if (await store.handle(req, res, route, url)) return;
         return json(res, 404, { error: 'Not found.' });
     }
   } catch (err) {
@@ -394,6 +455,10 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) json(res, 500, { error: 'Something went wrong.' });
   }
 });
+
+// Node gives a whole request five minutes to arrive by default. A build uploaded over a slow
+// line can take longer; ten covers 95 MB at about 1.3 megabits a second.
+server.requestTimeout = 10 * 60_000;
 
 server.listen(PORT, HOST, () => {
   console.log(`krylabs payments listening on ${HOST}:${PORT} [${MODE} keys]`);

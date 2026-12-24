@@ -43,8 +43,9 @@
 		reverse_proxy 127.0.0.1:8080
 	}
 
-	# Invoice payments for /pay/ (payments/server.mjs, systemd unit krylabs-pay). Its own
-	# prefix under the page, because /api/* already belongs to the Go API above.
+	# The payments service (payments/server.mjs, systemd unit krylabs-pay): the offers on /pay/,
+	# and sign-in, the account and the HoverCat download. Its own prefix under the page, because
+	# /api/* already belongs to the Go API above.
 	@pay path /pay/api/*
 	handle @pay {
 		reverse_proxy 127.0.0.1:3073

@@ -120,7 +120,7 @@ async function paidOrder(overrides = {}, existing) {
 
 test('health says which keys it runs on', async () => {
   const r = await fetch(`${base}/health`).then((r) => r.json());
-  assert.deepEqual(r, { ok: true, mode: 'test', webhook: true });
+  assert.deepEqual(r, { ok: true, mode: 'test', webhook: true, accounts: false });
 });
 
 test("charges each offer its own price in dollars, and hands back only what checkout needs", async () => {

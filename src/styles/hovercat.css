@@ -1,0 +1,315 @@
+/* ===========================================================
+   HoverCat's page. It wears the cat's own colours instead of the studio's paper: the pale
+   blue the sprites are drawn against, the plum of their outline, the ginger of Mango's coat.
+
+   One rule holds it together: --u is one pixel of the cat's art as it is drawn on the page
+   (the 32px sprite cell at 4x). Corners step by it, rules are that thick, and the display
+   face (Jersey 10, a bitmap face) is set in sizes where its own pixels are whole numbers
+   of it. Body text stays Inter, as on the rest of the site.
+   =========================================================== */
+
+body.page-hovercat {
+  --hc-sky: #e8eef8;
+  --hc-snow: #fbfcff;
+  --hc-ink: #2e1c2c;
+  --hc-outline: #3a2436;
+  --hc-ginger: #f6a44c;
+  --hc-ginger-deep: #c9651f;
+  --hc-pink: #ff8a9e;
+  --hc-zzz: #8ed2ff;
+  --hc-spark: #ffd046;
+  --hc-night: #22242f;
+  --hc-rule: #c3cfe4;
+
+  /* The site's own tokens, so the nav and footer come along. */
+  --bg: var(--hc-sky);
+  --bg-soft: #d9e3f3;
+  --ink: var(--hc-ink);
+  --ink-2: #44303f;
+  --ink-3: #5a4756;
+  --muted: #6b5d70;
+  --line: var(--hc-rule);
+  --line-strong: #a9b7d0;
+  --card: var(--hc-snow);
+  --accent: var(--hc-ginger-deep);
+
+  --u: 4px;
+  background: var(--hc-sky);
+}
+
+.hc {
+  position: relative;
+  --cat: 96px;
+  color: var(--hc-ink);
+}
+@media (min-width: 900px) {
+  .hc { --cat: 128px; }
+}
+
+/* ----------------------------- The cat ----------------------------- */
+.hc-catlayer { position: absolute; inset: 0; overflow: clip; pointer-events: none; z-index: 40; }
+.hc-cat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cat);
+  height: var(--cat);
+  background-image: var(--sheet);
+  background-size: 800% 400%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  opacity: 0;
+  will-change: transform;
+}
+.hc-cat.is-here { opacity: 1; }
+.hc-cat__hit {
+  position: absolute;
+  inset: 24% 14% 0 14%;
+  border: 0;
+  padding: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.hc-cat.is-held .hc-cat__hit { cursor: grabbing; }
+.hc-cat__hit:focus-visible { outline: 2px dashed var(--hc-ink); outline-offset: 2px; border-radius: 0; }
+
+.hc-heart {
+  position: absolute;
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 6);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff8a9e' d='M1 0h2v1h-2zM4 0h2v1h-2zM0 1h7v2h-7zM1 3h5v1h-5zM2 4h3v1h-3zM3 5h1v1h-1z'/%3E%3C/svg%3E") no-repeat center / contain;
+  image-rendering: pixelated;
+  animation: hc-heart 0.9s steps(9) forwards;
+}
+@keyframes hc-heart {
+  to { transform: translateY(calc(var(--u) * -12)); opacity: 0; }
+}
+
+/* A still from the sheet, or two of them taking turns. */
+.hc-sprite {
+  --s: 3;
+  display: block;
+  flex: none;
+  width: calc(32px * var(--s));
+  height: calc(32px * var(--s));
+  background-image: var(--sheet);
+  background-size: calc(256px * var(--s)) calc(128px * var(--s));
+  background-position: calc(-32px * var(--s) * var(--col, 0)) calc(-32px * var(--s) * var(--row, 0));
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.hc-sprite--sleep { --col: 3; --row: 0; animation: hc-turns 1.5s steps(1) infinite; }
+.hc-sprite--point { --col: 2; --row: 1; animation: hc-turns 0.9s steps(1) infinite; }
+@keyframes hc-turns {
+  50% { background-position-x: calc(-32px * var(--s) * (var(--col) + 1)); }
+}
+
+/* ----------------------------- Type ----------------------------- */
+.hc-display {
+  font-family: 'Jersey 10', var(--font-sans);
+  font-weight: 400;
+  line-height: 0.86;
+  letter-spacing: 0;
+  color: var(--hc-ink);
+  text-wrap: balance;
+  width: fit-content;
+}
+h1.hc-display { font-size: clamp(4.5rem, 9.6vw, 8.5rem); max-width: 6.6em; }
+h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
+.hc-lead { margin-top: 20px; font-size: clamp(1.08rem, 1.5vw, 1.3rem); line-height: 1.5; color: var(--ink-2); max-width: 46ch; }
+.hc kbd { font: inherit; font-weight: 600; white-space: nowrap; }
+.hc-link { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--hc-ginger-deep); }
+.hc-link:hover { text-decoration-color: currentColor; }
+
+/* ----------------------------- Sections ----------------------------- */
+/* Room above each heading for the cat to stand on it. */
+.hc-hero { padding: calc(var(--cat) + 32px) 0 48px; }
+.hc-section { padding: calc(var(--cat) + 24px) 0 48px; }
+.hc-hero__hint { margin-top: 40px; font-size: 0.92rem; color: var(--muted); }
+
+/* ----------------------------- Buying ----------------------------- */
+.hc-buy { margin-top: 36px; max-width: 760px; }
+.hc-buy__row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+.hc-buy__offer { flex: 1 1 240px; max-width: 30ch; font-size: 1rem; line-height: 1.45; font-weight: 500; }
+.hc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60px;
+  padding: 14px 28px;
+  border: 0;
+  background: var(--hc-ink);
+  color: var(--hc-snow);
+  font-family: inherit;
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  clip-path: polygon(0 calc(2 * var(--u)), var(--u) calc(2 * var(--u)), var(--u) var(--u), calc(2 * var(--u)) var(--u), calc(2 * var(--u)) 0, calc(100% - 2 * var(--u)) 0, calc(100% - 2 * var(--u)) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(2 * var(--u)), 100% calc(2 * var(--u)), 100% calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) 100%, calc(2 * var(--u)) 100%, calc(2 * var(--u)) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - 2 * var(--u)), 0 calc(100% - 2 * var(--u)));
+  transition: background 0.15s steps(2), color 0.15s steps(2);
+}
+.hc-btn[hidden] { display: none; }
+.hc-btn:hover { background: var(--hc-ginger); color: var(--hc-ink); }
+.hc-btn:active { transform: translateY(2px); }
+/* The stepped corners clip an outline away, so focus is shown inside the button instead. */
+.hc-btn:focus-visible { outline: none; background: var(--hc-ginger); color: var(--hc-ink); box-shadow: inset 0 0 0 var(--u) var(--hc-ink); }
+.hc-btn:disabled { background: var(--line-strong); color: var(--hc-ink); cursor: default; }
+.hc-buy__signin { margin-top: 20px; display: grid; gap: 12px; max-width: 420px; }
+.hc-buy__signin[hidden] { display: none; }
+.hc-buy__signin p { font-size: 0.98rem; color: var(--ink-2); }
+.hc-buy__status { margin-top: 16px; max-width: 56ch; font-size: 0.98rem; font-weight: 500; }
+.hc-buy__status:empty { display: none; }
+.hc-buy__fine { margin-top: 16px; font-size: 0.9rem; color: var(--muted); max-width: 60ch; }
+
+/* ----------------------------- Coats ----------------------------- */
+.hc-coats { margin-top: 36px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; max-width: 1024px; }
+.hc-coat { position: relative; display: grid; justify-items: center; gap: 8px; cursor: pointer; }
+.hc-coat input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.hc-coat__face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--hc-snow);
+  clip-path: polygon(0 calc(2 * var(--u)), var(--u) calc(2 * var(--u)), var(--u) var(--u), calc(2 * var(--u)) var(--u), calc(2 * var(--u)) 0, calc(100% - 2 * var(--u)) 0, calc(100% - 2 * var(--u)) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(2 * var(--u)), 100% calc(2 * var(--u)), 100% calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) 100%, calc(2 * var(--u)) 100%, calc(2 * var(--u)) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - 2 * var(--u)), 0 calc(100% - 2 * var(--u)));
+}
+.hc-coat__face .hc-sprite { --s: 3; }
+.hc-coat__name { font-size: 0.95rem; font-weight: 500; color: var(--ink-3); }
+.hc-coat:hover .hc-coat__face { background: #fff; }
+.hc-coat:has(input:checked) .hc-coat__face { background: var(--hc-ginger); }
+.hc-coat:has(input:checked) .hc-coat__name { color: var(--hc-ink); font-weight: 600; }
+.hc-coat:has(input:focus-visible) .hc-coat__face { box-shadow: inset 0 0 0 var(--u) var(--hc-ink); }
+
+/* ----------------------------- What it does ----------------------------- */
+.hc-rows { margin-top: 48px; display: grid; gap: 72px; }
+.hc-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 64px; align-items: center; }
+.hc-row h3 { font-size: 1.45rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.hc-row p { margin-top: 12px; color: var(--ink-2); max-width: 44ch; }
+
+.hc-scene { position: relative; min-height: 264px; display: flex; --s: 3; }
+/* A window, drawn the way the cat is: a plum outline one pixel thick, stepped corners. */
+.hc-window { background: var(--hc-outline); padding: var(--u); clip-path: polygon(0 calc(2 * var(--u)), var(--u) calc(2 * var(--u)), var(--u) var(--u), calc(2 * var(--u)) var(--u), calc(2 * var(--u)) 0, calc(100% - 2 * var(--u)) 0, calc(100% - 2 * var(--u)) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(2 * var(--u)), 100% calc(2 * var(--u)), 100% calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) 100%, calc(2 * var(--u)) 100%, calc(2 * var(--u)) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - 2 * var(--u)), 0 calc(100% - 2 * var(--u))); }
+.hc-window__bar { display: flex; gap: var(--u); align-items: center; height: calc(var(--u) * 6); padding: 0 calc(var(--u) * 2); background: var(--hc-sky); }
+.hc-window__bar i { width: calc(var(--u) * 2); height: calc(var(--u) * 2); background: var(--hc-pink); }
+.hc-window__bar i:nth-child(2) { background: var(--hc-spark); }
+.hc-window__bar i:nth-child(3) { background: var(--hc-zzz); }
+.hc-window__body { margin-top: var(--u); background: var(--hc-snow); padding: 20px; display: grid; gap: 12px; align-content: start; }
+.hc-window__body b { display: block; height: calc(var(--u) * 2); background: var(--hc-rule); }
+
+.hc-scene--perch { flex-direction: column; justify-content: flex-end; align-items: stretch; }
+.hc-scene--perch .hc-sprite { align-self: flex-end; margin: 0 12% calc(var(--u) * -1) 0; position: relative; z-index: 1; }
+.hc-scene--perch .hc-window__body { min-height: 132px; }
+
+/* What the cat says. The tail is two squares, stepping down towards the cat on its right. */
+.hc-bubble { position: relative; flex: 0 1 320px; margin: 0 calc(var(--u) * 2) calc(32px * var(--s) * 0.62) 0; }
+.hc-bubble__in { background: var(--hc-outline); padding: var(--u); clip-path: polygon(0 calc(2 * var(--u)), var(--u) calc(2 * var(--u)), var(--u) var(--u), calc(2 * var(--u)) var(--u), calc(2 * var(--u)) 0, calc(100% - 2 * var(--u)) 0, calc(100% - 2 * var(--u)) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(2 * var(--u)), 100% calc(2 * var(--u)), 100% calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) 100%, calc(2 * var(--u)) 100%, calc(2 * var(--u)) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - 2 * var(--u)), 0 calc(100% - 2 * var(--u))); }
+.hc-bubble::after {
+  content: '';
+  position: absolute;
+  right: calc(var(--u) * 5);
+  bottom: calc(var(--u) * -2);
+  width: calc(var(--u) * 3);
+  height: calc(var(--u) * 2);
+  background: var(--hc-outline);
+  box-shadow: calc(var(--u) * 2) calc(var(--u) * 2) 0 calc(var(--u) * -0.5) var(--hc-outline);
+}
+.hc-bubble p { background: var(--hc-snow); padding: 12px 16px; font-size: 0.98rem; line-height: 1.45; color: var(--hc-ink); margin: 0; max-width: none; }
+.hc-bubble p + p { margin-top: var(--u); }
+.hc-bubble .hc-bubble__you { background: var(--hc-sky); color: var(--ink-3); font-size: 0.9rem; }
+.hc-scene--chat, .hc-says { display: flex; align-items: flex-end; justify-content: flex-end; }
+
+.hc-scene--point { align-items: flex-end; flex-direction: row-reverse; justify-content: flex-start; }
+.hc-scene--point .hc-window { flex: 0 1 300px; }
+.hc-scene--point .hc-sprite { margin: 0 calc(var(--u) * -2) calc(var(--u) * 4) 0; position: relative; z-index: 1; }
+.hc-list { gap: 0; padding: 8px 12px; }
+.hc-list span { position: relative; display: flex; align-items: center; min-height: 40px; font-size: 0.95rem; font-weight: 500; }
+.hc-list span + span { border-top: 2px solid var(--hc-sky); }
+.hc-list span b { flex: none; }
+.hc-list em { position: relative; display: inline-block; font-style: normal; }
+/* max-width: the site caps every svg at its box, and this one is drawn wider than the word. */
+.hc-list svg { position: absolute; left: -18px; top: -9px; width: calc(100% + 36px); max-width: none; height: calc(100% + 18px); overflow: visible; }
+.hc-list path { fill: none; stroke: var(--hc-ginger-deep); stroke-width: 3.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+.hc-scene--focus { flex-direction: column; align-items: stretch; justify-content: center; gap: 28px; }
+.hc-menubar { align-self: stretch; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px; background: var(--hc-snow); box-shadow: inset 0 0 0 var(--u) var(--hc-outline); }
+.hc-menubar b { height: calc(var(--u) * 2); background: var(--hc-rule); }
+.hc-menubar > span { margin-left: auto; display: flex; align-items: center; gap: 4px; font-family: 'Jersey 10', var(--font-sans); font-size: 28px; line-height: 1; }
+.hc-menubar .hc-sprite { --s: 1; }
+
+.hc-quiet { margin-top: 72px; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 40px; }
+.hc-quiet li { padding-top: 16px; color: var(--ink-2); font-size: 0.98rem; background: linear-gradient(to right, var(--hc-ink) 50%, transparent 0) top left / calc(var(--u) * 2) var(--u) repeat-x; }
+.hc-quiet strong { display: block; color: var(--hc-ink); font-weight: 600; font-size: 1.05rem; margin-bottom: 4px; }
+
+/* ----------------------------- What you need, what it sees ----------------------------- */
+.hc-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px 64px; }
+.hc-brains { margin-top: 28px; max-width: 520px; }
+.hc-brains > div { padding: 16px 0; background: linear-gradient(to right, var(--line-strong) 50%, transparent 0) top left / calc(var(--u) * 2) var(--u) repeat-x; }
+.hc-brains dt { font-weight: 600; }
+.hc-brains dd { margin-top: 4px; color: var(--ink-2); font-size: 0.98rem; }
+
+/* ----------------------------- The cashback, at night ----------------------------- */
+.hc-night { background: var(--hc-night); color: var(--hc-snow); padding: calc(var(--cat) + 24px) 0 88px; }
+.hc-night .hc-display { color: var(--hc-snow); }
+.hc-night .hc-lead { color: #d5d9ea; }
+.hc-steps { margin-top: 44px; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+.hc-steps li { counter-increment: step; font-size: 1rem; line-height: 1.5; color: #e6e9f5; max-width: 30ch; }
+.hc-steps li::before { content: counter(step); display: block; font-family: 'Jersey 10', var(--font-sans); font-size: 5rem; line-height: 0.9; color: var(--hc-ginger); margin-bottom: 8px; }
+.hc-night__fine { margin-top: 44px; max-width: 64ch; font-size: 0.92rem; color: #b9bfd6; }
+.hc-night .hc-link { color: var(--hc-snow); text-decoration-color: var(--hc-ginger); }
+
+/* ----------------------------- Questions ----------------------------- */
+.hc-faq { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px 64px; align-items: start; }
+.hc-faq__item { background: linear-gradient(to right, var(--line-strong) 50%, transparent 0) top left / calc(var(--u) * 2) var(--u) repeat-x; }
+.hc-faq__item summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 22px 0; font-weight: 600; font-size: 1.08rem; cursor: pointer; list-style: none; }
+.hc-faq__item summary::-webkit-details-marker { display: none; }
+/* A plus drawn from two bars; the upright one goes when the answer is open. */
+.hc-faq__item summary::after {
+  content: '';
+  flex: none;
+  width: calc(var(--u) * 4);
+  height: calc(var(--u) * 4);
+  background:
+    linear-gradient(var(--hc-ink), var(--hc-ink)) center / 100% var(--u) no-repeat,
+    linear-gradient(var(--hc-ink), var(--hc-ink)) center / var(--u) 100% no-repeat;
+}
+.hc-faq__item[open] summary::after { background: linear-gradient(var(--hc-ink), var(--hc-ink)) center / 100% var(--u) no-repeat; }
+.hc-faq__item p { padding: 0 0 24px; color: var(--ink-2); max-width: 58ch; }
+
+.hc-last { padding-bottom: 112px; }
+
+/* ----------------------------- Smaller screens ----------------------------- */
+@media (max-width: 900px) {
+  .hc-coats { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 520px; }
+  .hc-row { grid-template-columns: 1fr; }
+  .hc-rows { gap: 56px; }
+  .hc-scene { max-width: 460px; }
+  .hc-quiet { grid-template-columns: 1fr; margin-top: 56px; }
+  .hc-two { grid-template-columns: 1fr; }
+  .hc-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hc-faq { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .hc-hero { padding-bottom: 56px; }
+  .hc-section, .hc-night { padding-bottom: 56px; }
+  .hc-coats { gap: 8px; }
+  .hc-coat__face .hc-sprite { --s: 2; }
+  .hc-coat__name { font-size: 0.85rem; }
+  .hc-scene { --s: 2; min-height: 208px; }
+  .hc-btn { width: 100%; }
+  .hc-buy__offer { max-width: none; }
+  .hc-steps { grid-template-columns: 1fr; gap: 24px; }
+  .hc-steps li { display: grid; grid-template-columns: 44px 1fr; align-items: start; max-width: none; }
+  .hc-steps li::before { font-size: 3.5rem; margin: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-sprite--sleep, .hc-sprite--point { animation: none; }
+  /* The heart still shows, but stays where it is. */
+  .hc-heart { animation: hc-heart-still 0.9s steps(1) forwards; }
+}
+@keyframes hc-heart-still {
+  to { opacity: 0; }
+}

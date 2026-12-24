@@ -7,6 +7,8 @@ import { renderOg, type OgSpec } from '../../lib/og';
 import { screenBytes } from '../../lib/appstore';
 import { getApps, getPosts, listingFor } from '../../lib/apps';
 import { site, credentials } from '../../lib/site';
+import { PRODUCTS } from '../../../payments/rules.mjs';
+import hovercatIcon from '../../assets/icons/hovercat.png';
 
 export async function getStaticPaths() {
   const apps = await getApps();
@@ -38,6 +40,18 @@ export async function getStaticPaths() {
       spec: {
         kicker: `${site.name} build notes`,
         title: 'What shipped, what broke, what it took.',
+      },
+    },
+    {
+      // HoverCat is sold from its own page (src/pages/hovercat.astro), not from an apps entry.
+      slug: 'hovercat',
+      spec: {
+        kicker: 'HoverCat, a pixel cat for your Mac',
+        title: 'A cat that sits on your windows.',
+        // "Rs", because the card's typeface (Inter's latin subset) has no rupee sign.
+        description: `It walks your screen, naps on your windows and talks back. Rs ${PRODUCTS.hovercat.paise / 100}, paid once.`,
+        // An imported image carries the path it was read from, as the content layer's icons do.
+        iconPath: (hovercatIcon as typeof hovercatIcon & { fsPath: string }).fsPath,
       },
     },
     ...apps.map((app) => ({

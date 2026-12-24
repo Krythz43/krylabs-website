@@ -1,0 +1,251 @@
+---
+// The owner's page: cashback claims to approve or turn down, builds to upload and put on sale,
+// and what has sold. Only an account whose email is in the service's ADMIN_EMAILS gets any of
+// it; the check is made by the payments service on every call (payments/store.mjs), so this
+// page reaching a browser gives nothing away.
+import Base from '../../layouts/Base.astro';
+import { site } from '../../lib/site';
+---
+
+<Base title={`Store admin | ${site.name}`} description="Sales, cashback claims and builds." noindex>
+  <section class="page page--end">
+    <div class="container account admin">
+      <h1 class="display">Store admin</h1>
+      <p class="lead page__lead js-lead" role="status">Loading…</p>
+
+      <div class="js-admin" hidden>
+        <div class="admin__sum js-sum"></div>
+
+        <section class="account__block">
+          <h2 class="account__title">Cashback claims</h2>
+          <p>Open the post and check it against the terms: public, the buyer's own, shows HoverCat running, and stays up. Approving sends the refund through Razorpay to the payment the buyer made, and cannot be taken back.</p>
+          <div class="js-claims"></div>
+        </section>
+
+        <section class="account__block">
+          <h2 class="account__title">HoverCat builds</h2>
+          <p class="js-current"></p>
+          <form class="upload js-upload" novalidate>
+            <input type="file" name="file" accept=".dmg,application/x-apple-diskimage" aria-label="The .dmg to upload" required />
+            <input type="text" name="version" inputmode="decimal" placeholder="Version, e.g. 1.1.0" aria-label="Version" maxlength="20" required />
+            <button type="submit" class="btn">Upload</button>
+            <label class="upload__check"><input type="checkbox" name="publish" /> Put it on sale as soon as it has uploaded</label>
+            <div class="upload__bar js-bar" hidden><i></i></div>
+          </form>
+          <p class="account__status js-upload-status" role="status" aria-live="polite"></p>
+          <ul class="builds js-builds"></ul>
+          <p class="small">
+            From the Mac that builds the app, <code>make publish</code> in the HoverCat repo does the same upload without a browser.
+            The file is checked before it is kept: its size, its SHA-256 and that it is a disk image. Buyers keep getting the
+            build on sale until another one is published.
+          </p>
+        </section>
+
+        <section class="account__block">
+          <h2 class="account__title">Sales</h2>
+          <div class="js-sales"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { api, megabytes, day, h } from '../../scripts/store';
+    import { money, rupees, VERSION } from '../../../payments/rules.mjs';
+
+    type Claim = { id: string; state: 'pending' | 'paid' | 'rejected'; url: string; platform: string | null; at: string; decided_at: string | null; reason: string | null; refund_id: string | null; cashback: number | null; buyer: { name: string; email: string } | null; order_id: string; payment_id: string | null; paid: number | null; bought_at: string | null };
+    type Build = { version: string; size: number; sha256: string; at: string; by: string };
+    type Sale = { id: string; item: string; name: string; amount: number; currency: string; refunded: number; at: string | null; payment_id: string; buyer: { name: string | null; email: string | null }; via: string | null };
+    type Overview = { mode: string; totals: Record<string, { paid: number; refunded: number; count: number }>; sales: Sale[]; claims: Claim[]; releases: Record<string, { current: string | null; builds: Build[]; downloads: number }>; accounts: number; upload: { max_bytes: number; token: boolean } };
+
+    const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+    const lead = $('.js-lead');
+    const panel = $('.js-admin');
+    let overview: Overview | null = null;
+
+    // ---- claims
+    function claim(c: Claim) {
+      const row = h('div', { class: 'claim' });
+      const who = c.buyer ? `${c.buyer.name} (${c.buyer.email})` : 'An account that is gone';
+      row.append(
+        h('p', {}, h('span', { class: 'claim__who' }, who), ' ', h('span', { class: `claim__tag claim__tag--${c.state}` }, c.state === 'pending' ? 'Waiting' : c.state === 'paid' ? 'Refunded' : 'Turned down')),
+        h('p', { class: 'claim__link' }, `${c.platform ?? 'Post'}: `, h('a', { class: 'link', href: c.url, target: '_blank', rel: 'noopener noreferrer' }, c.url)),
+        h('p', { class: 'small' }, `Sent ${day(c.at)}. Bought ${day(c.bought_at)} for ${c.paid ? rupees(c.paid) : 'an unknown amount'}. Payment ${c.payment_id ?? 'unknown'}.`),
+      );
+      if (c.state === 'paid') row.append(h('p', { class: 'small' }, `${rupees(c.cashback ?? 0)} refunded ${day(c.decided_at)}, refund ${c.refund_id}.`));
+      if (c.state === 'rejected') row.append(h('p', { class: 'small' }, `Turned down ${day(c.decided_at)}: ${c.reason}`));
+      if (c.state !== 'pending') return row;
+
+      const status = h('p', { class: 'account__status', role: 'status', 'aria-live': 'polite' });
+      const act = h('div', { class: 'claim__act' });
+      const amount = rupees(c.cashback ?? 0);
+      const send = async (body: object, buttons: HTMLButtonElement[]) => {
+        buttons.forEach((b) => (b.disabled = true));
+        status.textContent = 'Working…';
+        const res = await api<{ error?: string }>('POST', 'admin/claim', { id: c.id, ...body });
+        if (res.status === 200) return load();
+        buttons.forEach((b) => (b.disabled = false));
+        status.textContent = res.status === 0 ? 'Could not reach krylabs.com. Nothing was changed.' : res.body.error || 'That did not work. Nothing was changed.';
+      };
+      // Two presses to send money: the first asks, the second does it.
+      const first = () => {
+        const approve = h('button', { type: 'button', class: 'btn' }, `Approve and refund ${amount}`);
+        const decline = h('button', { type: 'button', class: 'btn btn--ghost' }, 'Turn down');
+        approve.addEventListener('click', () => {
+          const yes = h('button', { type: 'button', class: 'btn' }, `Yes, refund ${amount} to ${c.buyer?.name ?? 'the buyer'}`);
+          const no = h('button', { type: 'button', class: 'btn btn--ghost' }, 'Not yet');
+          yes.addEventListener('click', () => send({ action: 'approve' }, [yes, no]));
+          no.addEventListener('click', first);
+          act.replaceChildren(yes, no);
+          yes.focus();
+        });
+        decline.addEventListener('click', () => {
+          const why = h('input', { type: 'text', maxlength: 300, placeholder: 'Why? The buyer reads this.', 'aria-label': 'Why it is turned down' });
+          const yes = h('button', { type: 'button', class: 'btn' }, 'Turn it down');
+          const no = h('button', { type: 'button', class: 'btn btn--ghost' }, 'Cancel');
+          yes.addEventListener('click', () => send({ action: 'reject', reason: why.value }, [yes, no]));
+          no.addEventListener('click', first);
+          act.replaceChildren(why, yes, no);
+          why.focus();
+        });
+        act.replaceChildren(approve, decline);
+        status.textContent = '';
+      };
+      first();
+      row.append(act, status);
+      return row;
+    }
+
+    // ---- builds
+    const uploadStatus = $('.js-upload-status');
+    function builds(rel: Overview['releases'][string]) {
+      $('.js-current').textContent = rel.current
+        ? `Version ${rel.current} is on sale. It has been downloaded ${rel.downloads} ${rel.downloads === 1 ? 'time' : 'times'}.`
+        : 'Nothing is on sale yet. HoverCat cannot be bought until a build is uploaded and published.';
+      const manage = async (version: string, action: 'publish' | 'delete', button: HTMLButtonElement) => {
+        button.disabled = true;
+        const res = await api<{ error?: string }>('POST', 'admin/release', { product: 'hovercat', version, action });
+        if (res.status === 200) return load();
+        button.disabled = false;
+        uploadStatus.textContent = res.body.error || 'That did not work. Nothing was changed.';
+      };
+      $('.js-builds').replaceChildren(
+        ...rel.builds.map((b) => {
+          const live = b.version === rel.current;
+          const publish = h('button', { type: 'button', class: 'btn' }, 'Put on sale');
+          const remove = h('button', { type: 'button', class: 'btn btn--ghost' }, 'Delete');
+          publish.addEventListener('click', () => manage(b.version, 'publish', publish));
+          remove.addEventListener('click', () => manage(b.version, 'delete', remove));
+          return h(
+            'li',
+            {},
+            h('div', {}, h('p', { class: 'ledger__name' }, `Version ${b.version}`, live ? ' ' : null, live ? h('span', { class: 'claim__tag claim__tag--paid' }, 'On sale') : null), h('p', { class: 'ledger__id' }, `${megabytes(b.size)}, uploaded ${day(b.at)} by ${b.by}. SHA-256 `, h('code', {}, b.sha256.slice(0, 16)), '…')),
+            live ? null : h('div', { class: 'claim__act' }, publish, remove),
+          );
+        }),
+      );
+    }
+
+    const form = $<HTMLFormElement>('.js-upload');
+    const fileInput = form.elements.namedItem('file') as HTMLInputElement;
+    const versionInput = form.elements.namedItem('version') as HTMLInputElement;
+    const bar = $('.js-bar');
+    // A version in the file's name ("HoverCat-1.1.0.dmg") saves typing it.
+    fileInput.addEventListener('change', () => {
+      const found = /(\d+(?:\.\d+){1,3})/.exec(fileInput.files?.[0]?.name ?? '');
+      if (found && !versionInput.value) versionInput.value = found[1];
+    });
+    const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const button = form.querySelector('button') as HTMLButtonElement;
+      if (button.disabled) return;
+      const file = fileInput.files?.[0];
+      const version = versionInput.value.trim();
+      if (!file) return void (uploadStatus.textContent = 'Choose the .dmg to upload.');
+      if (!VERSION.test(version)) return void (uploadStatus.textContent = 'Give the version as numbers and dots, for example 1.1.0.');
+      if (overview && file.size > overview.upload.max_bytes) return void (uploadStatus.textContent = `That file is ${megabytes(file.size)}. The most that can be uploaded here is ${megabytes(overview.upload.max_bytes)}.`);
+
+      button.disabled = true;
+      bar.hidden = false;
+      const fill = bar.firstElementChild as HTMLElement;
+      fill.style.width = '0';
+      uploadStatus.textContent = 'Working out the file\'s SHA-256…';
+      // Sent along so the service can tell a file that was damaged on the way from a whole one.
+      const sha = hex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+      const publish = (form.elements.namedItem('publish') as HTMLInputElement).checked;
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', `/pay/api/admin/release?product=hovercat&version=${encodeURIComponent(version)}${publish ? '&publish=1' : ''}`);
+      xhr.setRequestHeader('X-Sha256', sha);
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.upload.onprogress = (p) => {
+        if (!p.lengthComputable) return;
+        fill.style.width = `${Math.round((p.loaded / p.total) * 100)}%`;
+        uploadStatus.textContent = `Uploading: ${megabytes(p.loaded)} of ${megabytes(p.total)}.`;
+      };
+      const done = (text: string, ok = false) => {
+        button.disabled = false;
+        bar.hidden = true;
+        uploadStatus.textContent = text;
+        if (ok) {
+          form.reset();
+          load();
+        }
+      };
+      xhr.onload = () => {
+        let body: { error?: string; published?: boolean } = {};
+        try {
+          body = JSON.parse(xhr.responseText);
+        } catch {}
+        if (xhr.status === 200) done(body.published ? `Version ${version} is uploaded, checked and on sale.` : `Version ${version} is uploaded and checked. Put it on sale when you are ready.`, true);
+        else done(body.error || `The upload failed (${xhr.status}). Nothing was changed.`);
+      };
+      xhr.onerror = () => done('The connection dropped during the upload. Nothing was changed; try again.');
+      xhr.send(file);
+    });
+
+    // ---- sales
+    function sales(list: Sale[]) {
+      if (!list.length) return h('p', { class: 'account__empty' }, 'No sales yet.');
+      return h(
+        'ul',
+        { class: 'ledger' },
+        ...list.map((s) =>
+          h(
+            'li',
+            { class: 'ledger__row' },
+            h('div', {}, h('p', { class: 'ledger__name' }, s.name), h('p', { class: 'ledger__id' }, `${s.buyer.name ?? ''} ${s.buyer.email ?? ''} `.trim(), ' ', h('code', {}, s.payment_id), s.via ? ` via ${s.via}` : '')),
+            h('p', { class: 'ledger__when' }, day(s.at)),
+            h('p', { class: 'ledger__amount' }, money(s.amount, s.currency)),
+            h('p', { class: 'ledger__state' }, s.refunded >= s.amount ? 'Refunded' : s.refunded > 0 ? `${money(s.refunded, s.currency)} refunded` : 'Paid'),
+          ),
+        ),
+      );
+    }
+
+    async function load() {
+      const res = await api<Overview & { error?: string }>('GET', 'admin');
+      if (res.status !== 200) {
+        panel.hidden = true;
+        lead.replaceChildren(
+          res.status === 401 ? 'Sign in with the owner\'s Google account first. ' : res.status === 403 ? 'This account is not an owner of the store. ' : 'Could not reach the store. Try again in a minute. ',
+          h('a', { class: 'link', href: '/account/' }, 'Your account'),
+        );
+        return;
+      }
+      overview = res.body;
+      const waiting = overview.claims.filter((c) => c.state === 'pending').length;
+      lead.textContent = waiting ? `${waiting} cashback ${waiting === 1 ? 'claim is' : 'claims are'} waiting for you.` : 'No claims waiting.';
+      if (overview.mode !== 'live') lead.textContent += ' Running on Razorpay test keys.';
+      const sums = Object.entries(overview.totals).map(([currency, t]) =>
+        h('p', {}, h('strong', {}, money(t.paid - t.refunded, currency)), `${t.count} ${t.count === 1 ? 'sale' : 'sales'} in ${currency}, after ${money(t.refunded, currency)} refunded`),
+      );
+      $('.js-sum').replaceChildren(...sums, h('p', {}, h('strong', {}, String(overview.accounts)), overview.accounts === 1 ? 'account' : 'accounts'));
+      $('.js-claims').replaceChildren(...(overview.claims.length ? overview.claims.map(claim) : [h('p', { class: 'account__empty' }, 'Nobody has sent in a post yet.')]));
+      builds(overview.releases.hovercat);
+      $('.js-sales').replaceChildren(sales(overview.sales));
+      panel.hidden = false;
+    }
+    load();
+  </script>
+</Base>

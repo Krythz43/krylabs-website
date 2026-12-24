@@ -3,8 +3,9 @@
 The Krylabs studio site, [krylabs.com](https://krylabs.com). Astro 5, compiled to static HTML,
 served by Caddy on the droplet. No client-side framework; one short inline script on every page
 (the nav hairline and the click counts, see [Traffic](#traffic)), the brief form's script on the
-home page, the pay form's bundled module on `/pay/` (see [Payments](#payments)), and a short one on build notes
-that highlights the current section in the margin.
+home page, the pay form's bundled module on `/pay/` (see [Payments](#payments)), the scripts of the
+HoverCat and account pages (see [Accounts and the HoverCat store](#accounts-and-the-hovercat-store)), and a short
+one on build notes that highlights the current section in the margin.
 
 Split out of `MatchMyVibe-Backend` on 2026-08-02. History before that date lives in that repo.
 
@@ -18,7 +19,7 @@ npm run preview    # serve ./dist to sanity-check the build
 npm run sync       # refresh App Store data + screenshots (see below), then commit the result
 npm run traffic    # visits, pages and contact clicks from Caddy's access log (see Traffic)
 npm start          # zero-dependency production server → http://127.0.0.1:3070
-npm test           # the payments service, end to end against a stand-in for Razorpay
+npm test           # the payments service, end to end against stand-ins for Razorpay and Google
 ```
 
 ## Hosting
@@ -36,7 +37,8 @@ npm test           # the payments service, end to end against a stand-in for Raz
   site. After changing the `:3070` block here, copy the change into that file and run
   `systemctl restart caddy` (the admin endpoint is off, so `caddy reload` does not work).
 - The Caddy `@pay` matcher proxies `/pay/api/*` to the payments service on `127.0.0.1:3073`
-  (see [Payments](#payments)).
+  (see [Payments](#payments)). Sign-in, the account and the HoverCat download are routes of the same
+  service under the same prefix, so they needed no change to Caddy.
 - The laptop still runs `krylabs-website` under PM2 on `127.0.0.1:3070`, but nothing routes
   public traffic to it. Restarting it does **not** deploy.
 
@@ -80,6 +82,8 @@ src/
 ├── pages/
 │   ├── index.astro, about.astro, 404.astro
 │   ├── pay.astro          # /pay/: buy the audit or the call through Razorpay (see Payments)
+│   ├── hovercat.astro     # /hovercat/: HoverCat's page, where it is sold (see Accounts and the HoverCat store)
+│   ├── account/           # /account/: a buyer's purchases and downloads; /account/admin/: the owner's view
 │   ├── [app].astro        # /reelmark, /bubblenest, /blockbud, /cocotree, /oneatatime
 │   ├── writing/           # index + [slug]
 │   ├── og/[slug].png.ts   # build-time Open Graph images, one per page
@@ -92,7 +96,7 @@ scripts/traffic.mjs        # reads Caddy's access log: visits, pages, referrers,
 scripts/make-logo.mjs      # renders public/logo.png (the Organization logo in JSON-LD)
 public/                    # copied verbatim into dist/ (see below)
 server.js                  # zero-dependency static server (fallback; Caddy is the origin)
-payments/                  # the Razorpay service behind /pay/api/, its tests and its systemd unit
+payments/                  # the service behind /pay/api/: Razorpay, accounts, the HoverCat download; tests; systemd unit
 ```
 
 ### Adding or changing an app
@@ -205,9 +209,91 @@ is quoted and invoiced by hand, not paid here.
   third party (see `/legal/privacy/`).
 - Each visitor (an IPv6 one by its /64) can start 8 payments and send 20 confirmations a minute.
 
+## Accounts and the HoverCat store
+
+HoverCat, the Mac desktop cat, is sold at `/hovercat/` for ₹499 as a `.dmg` that only its buyers
+can download. A buyer signs in with Google, pays through Razorpay, and finds the download at
+`/account/`, now and later. A buyer who posts a video of the cat gets half the price back.
+
+**The pages**
+
+- `/hovercat/` (`src/pages/hovercat.astro`, `src/styles/hovercat.css`) wears its own palette, taken
+  from the cat's art, and a bitmap display face (Jersey 10). The cat walking on it is the app's
+  own sprite sheet driven by `src/scripts/cat.ts`: it stands on any element marked `data-ledge`,
+  hops to another when its own scrolls away, can be petted, and falls to the nearest edge when
+  dragged and dropped. The sheets in `src/assets/hovercat/` are copies of
+  `Sources/HoverCat/Resources/cat-*.png` in the HoverCat repo: copy them again when the art changes.
+- `/account/` shows the signed-in buyer's purchases, the download, the cashback form and their
+  share link. `/account/admin/` is the owner's: claims to approve or turn down, builds to upload
+  and put on sale, and sales. Both are shells filled by script (`src/scripts/store.ts`), marked
+  `noindex` and left out of the sitemap.
+- The price, the cashback's share and its terms live in `payments/rules.mjs` (`PRODUCTS`,
+  `CASHBACK`). The pages, the legal pages and the service all read them from there.
+
+**The service** (`payments/store.mjs`, mounted by `payments/server.mjs`, routes under `/pay/api/`)
+
+| Route | What it does |
+| --- | --- |
+| `GET store` | What is on sale and the Google client id. Public. |
+| `POST auth/google`, `POST auth/signout` | Checks the ID token from Google's button (`payments/google.mjs`: signature against Google's published keys, audience, expiry, verified email) and sets a signed, HttpOnly session cookie (`payments/session.mjs`). |
+| `GET me` | The account, its purchases, and what it may download. |
+| `POST buy` | A Razorpay order for the product, at the price in `rules.mjs`, in the buyer's name. One account owns a product once; a second press of Buy reopens the same order. |
+| `GET download/hovercat` | Streams the build on sale, with Range support, to an account with a captured payment that has not been refunded in full. Anyone else gets 401 or 403, or is sent to `/account/` if they followed a link. The file is in the service's state directory, outside `dist/`, so there is no address that skips the check, and the answer is `private, no-store` so Cloudflare never keeps a copy. |
+| `POST cashback` | A buyer sends the link to their post. Nothing is refunded here. |
+| `GET admin`, `POST admin/claim` | The owner's view, and approve or reject. Approving refunds half the payment through Razorpay, to the method the buyer paid with. It is the only place this service sends money, it takes two presses in the page, and a refund whose record was lost is found by its claim id instead of being sent twice. |
+| `PUT admin/release`, `POST admin/release` | Upload a build; publish or delete one. |
+
+- **Who is the owner**: an account whose Google email is in `ADMIN_EMAILS`.
+- **Requests that change something** must carry our own `Origin` (`SITE_ORIGINS`), so another site
+  cannot make a signed-in visitor's browser act for them. The cookie is also `SameSite=Lax`.
+- **A payment the page never confirmed** still counts: the webhook captures it, and failing that
+  the order is checked with Razorpay when its buyer next opens their account.
+- **A purchase refunded in full** (in Razorpay's dashboard, say) loses its download: when the
+  refund's webhook arrives, or, if the webhook sends no refund events, when the service next
+  checks the payment with Razorpay itself, which it does when the buyer comes for the download
+  or opens their account (at most every ten minutes). Half back as cashback does not.
+- Everything is rebuilt from the ledger on start: accounts, purchases, claims and builds.
+
+**Environment** (in `/etc/krylabs-pay.env` on the droplet, beside the Razorpay keys)
+
+| Variable | For |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | The OAuth **Web** client whose authorized JavaScript origins include `https://krylabs.com`. Public by design. |
+| `SESSION_SECRET` | Signs the session cookie. At least 32 characters. Changing it signs everyone out and changes every buyer's share link. |
+| `ADMIN_EMAILS` | Comma-separated Google emails that may open `/account/admin/`. |
+| `RELEASE_TOKEN` | Optional, at least 32 characters. Lets `make publish` upload a build without a browser. |
+| `SITE_ORIGINS` | Optional. Defaults to `https://krylabs.com,https://www.krylabs.com`. |
+
+Without `GOOGLE_CLIENT_ID` and `SESSION_SECRET` the account routes answer 503 and `/pay/` carries on
+as before.
+
+**Putting a build on sale**
+
+1. On the Mac, in the HoverCat repo: `make release` (build, notarize, staple, package the `.dmg`).
+2. Upload it: `make publish VERSION=1.1.0` there, or drag the file into `/account/admin/` signed in
+   as the owner. Either way the service writes it to a temporary file, checks its size, its
+   SHA-256 against the one the sender worked out, and that it ends in a disk image's trailer, and
+   only then moves it into place. A zip, a cut-off upload or a damaged file is refused and
+   changes nothing. The limit is 95 MB, because Cloudflare refuses bigger request bodies.
+3. Publish it (the "Put on sale" button, or `publish=1` on the upload). Until a first build is
+   published, `/hovercat/` says "On sale soon" and `POST buy` refuses, so nobody can pay for
+   something they cannot download. Buyers always get the published build; an uploaded one waits.
+
+**Trying it on this machine**: `npm run dev` proxies `/pay/api` to `127.0.0.1:3073`, where the
+service can run on Razorpay test keys with `SITE_ORIGINS=http://localhost:4321`. `npm test` runs the
+whole flow (sign-in, buy, download byte for byte, cashback, upload, restart) against stand-ins
+for Razorpay and Google, with no network.
+
+**Wording to keep in step**: the price and cashback figures are read from `rules.mjs` everywhere,
+but the promises around them are prose in `/legal/refunds/` (the 7-day refund and the cashback
+terms), `/legal/privacy/#accounts`, `/legal/terms/#hovercat`, `/legal/pricing/#hovercat` and the
+questions on `/hovercat/`. What the page says the app does is true of the app as built; check it
+against the HoverCat repo when the app changes.
+
 ## Traffic
 
-There is no analytics service and no cookie. Caddy already writes every request to
+There is no analytics service and no tracking cookie (the only cookie the site sets is the one
+that keeps a buyer signed in to their account). Caddy already writes every request to
 `/var/log/caddy/krylabs-website.log`, and `scripts/traffic.mjs` turns that log into a report:
 
 ```bash
@@ -251,4 +337,7 @@ There are no secrets here and none should ever be added. The Razorpay key **id**
 hands to the browser is public by design; the key secret lives only in the payments service's
 environment on the droplet. The Google client ID in
 `public/bubblenest/delete-account/index.html` is an OAuth **Web client ID**, which is public by
-design; the matching client *secret* lives only in the backend's environment.
+design; the matching client *secret* lives only in the backend's environment. The account pages
+use a Google client ID too, handed out by the payments service; sign-in there needs no client
+secret at all. The session secret, the release token and the owner's email addresses live only
+in the service's environment file.

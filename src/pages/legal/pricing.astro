@@ -1,8 +1,8 @@
 ---
 import Legal from '../../layouts/Legal.astro';
-import { OFFERS, dollars } from '../../../payments/rules.mjs';
+import { OFFERS, PRODUCTS, dollars, rupees, cashbackFor } from '../../../payments/rules.mjs';
 ---
-<Legal updated="November 2026" title="Pricing" description="Krylabs prices: the iOS App Audit and 30-minute call, client projects, free and paid products, subscriptions and taxes.">
+<Legal updated="December 2026" title="Pricing" description="Krylabs prices: HoverCat, the iOS App Audit and 30-minute call, client projects, free and paid products, subscriptions and taxes.">
 
   <p>Krylabs offers a mix of free and paid products. Pricing is shown at the point of purchase and may vary by region and platform. Subscriptions purchased through the App Store or Google Play are billed by Apple or Google.</p>
 
@@ -15,6 +15,13 @@ import { OFFERS, dollars } from '../../../payments/rules.mjs';
     <li><strong>iOS App Audit: {dollars(OFFERS.audit.cents)}.</strong> A written review of an existing iOS app, delivered within a week.</li>
     <li><strong>30-minute call: {dollars(OFFERS.call.cents)}</strong> (regularly {dollars(OFFERS.call.was)}). A video call about your app.</li>
   </ul>
+
+  <h2 id="hovercat">HoverCat</h2>
+  <p><a href="/hovercat/">HoverCat</a>, a desktop cat for the Mac, costs <strong>{rupees(PRODUCTS.hovercat.paise)}</strong>.
+  It is charged in Indian Rupees and paid once, at <a href="/hovercat/">krylabs.com/hovercat</a>, through Razorpay. There is
+  no subscription. The price does not include an AI service: the app's chat uses one you already have. A buyer who posts a
+  video of it can get {rupees(cashbackFor(PRODUCTS.hovercat.paise))} back, on the terms set out under
+  <a href="/legal/refunds/#hovercat-cashback">Cancellation &amp; Refunds</a>.</p>
 
   <h2>Client projects</h2>
   <p>Other iOS work for clients is quoted individually after a conversation about the app, and
