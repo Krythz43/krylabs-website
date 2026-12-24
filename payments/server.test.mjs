@@ -302,7 +302,10 @@ test('counts an IPv6 visitor by its /64', async () => {
   assert.equal((await from('2001:db8:aa:2::1')).status, 200);
 });
 
-test('does not hand out an order it could not write down', async () => {
+test('does not hand out an order it could not write down', async (t) => {
+  // The test makes the ledger read-only, which does not stop root (the deploy on the droplet
+  // runs as root). The service itself runs as www-data, where it does.
+  if (process.getuid?.() === 0) return t.skip('root can write to a read-only file');
   const ledger = path.join(dataDir, 'invoice-payments.jsonl');
   fs.chmodSync(ledger, 0o444);
   try {
