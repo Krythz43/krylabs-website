@@ -226,6 +226,11 @@ can download. A buyer signs in with Google, pays through Razorpay, and finds the
 
 **The pages**
 
+- **Two names.** The cats are called Syku Kats (the owner's name for them, 2026-12-24), with the
+  line "Just a bunch of useful, cute cats that roam over your desktop." That is the headline, the
+  buy button and the share card. HoverCat is the Mac app they come in: it stays the name of the
+  thing sold (`PRODUCTS.hovercat.name`), of the download, of the receipt and in the legal pages, and
+  the page says so under the button and in its questions.
 - `/hovercat/` (`src/pages/hovercat.astro`, `src/styles/hovercat.css`) wears its own palette, taken
   from the cat's art, and a bitmap display face (Jersey 10). The cat walking on it is the app's
   own sprite sheet driven by `src/scripts/cat.ts`: it stands on any element marked `data-ledge`,
@@ -238,7 +243,11 @@ can download. A buyer signs in with Google, pays through Razorpay, and finds the
   windows and a Dock, with four more `startCat()` cats that each keep to a home edge. A GIF would
   be 600 KB, soft on a sharp screen and frozen in the old art; this is the sprite sheets again, so
   it stays sharp, can be petted and dragged, and changes when the sheets do. The page says, under
-  it, that the app puts one cat on screen, not four.
+  it, that the app puts one cat on screen, not four. Two of the four start asleep; a tap wakes a
+  sleeping cat for a few seconds, then it yawns and goes back to sleep.
+  Behind the page, pixel clouds drift left to right (`.hc-sky`): shapes typed as characters in
+  `hovercat.astro`, moved by one CSS animation that snaps them to the cat's pixel. They stand
+  still for a visitor who asked for less motion, and in a browser without CSS `mod()`.
 - `/account/` shows the signed-in buyer's purchases, the download, the cashback form and their
   share link. `/account/admin/` is the owner's: claims to approve or turn down, builds to upload
   and put on sale, and sales. Both are shells filled by script (`src/scripts/store.ts`), marked

@@ -46,10 +46,10 @@ export async function getStaticPaths() {
       // HoverCat is sold from its own page (src/pages/hovercat.astro), not from an apps entry.
       slug: 'hovercat',
       spec: {
-        kicker: 'HoverCat, a pixel cat for your Mac',
-        title: 'A cat that sits on your windows.',
+        kicker: 'Syku Kats, for your Mac',
+        title: 'Just a bunch of useful, cute cats that roam over your desktop.',
         // "Rs", because the card's typeface (Inter's latin subset) has no rupee sign.
-        description: `It walks your screen, naps on your windows and talks back. Rs ${PRODUCTS.hovercat.paise / 100}, paid once.`,
+        description: `They perch on your windows, nap there and talk back. Rs ${PRODUCTS.hovercat.paise / 100}, paid once.`,
         // An imported image carries the path it was read from, as the content layer's icons do.
         iconPath: (hovercatIcon as typeof hovercatIcon & { fsPath: string }).fsPath,
       },

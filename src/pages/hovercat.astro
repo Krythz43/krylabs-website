@@ -1,5 +1,7 @@
 ---
 // HoverCat's own page: what the cat does, the eight coats, the price and the video cashback.
+// The cats have a name of their own, Syku Kats, and a line that goes with it; HoverCat is the Mac
+// app they come in, and stays the name on the download, the receipt and the legal pages.
 // Buying needs a Google sign-in, so the download can be found again from /account/. The price
 // and the cashback are read from payments/rules.mjs, which is what the payments service
 // charges and refunds from, so the page cannot promise a different figure.
@@ -38,8 +40,8 @@ const coats = [
 // nap-routine preview. `rest` is the pose drawn for a visitor who asked for less motion.
 const deskCats = [
   { name: 'Mango', sheet: ginger.src, on: 'desk-light', at: 0.28, rest: 'idle' },
-  { name: 'Midnight', sheet: black.src, on: 'desk-dark', at: 0.72, rest: 'sleep' },
-  { name: 'Mochi', sheet: white.src, on: 'desk-dock', at: 0.2, rest: 'sleep', span: '0,0.5' },
+  { name: 'Midnight', sheet: black.src, on: 'desk-dark', at: 0.72, rest: 'sleep', asleep: true },
+  { name: 'Mochi', sheet: white.src, on: 'desk-dock', at: 0.2, rest: 'sleep', span: '0,0.5', asleep: true },
   { name: 'Patches', sheet: calico.src, on: 'desk-dock', at: 0.82, rest: 'wash', span: '0.5,1' },
 ];
 
@@ -61,6 +63,10 @@ const steps = [
 ];
 
 const faq = [
+  {
+    q: 'Syku Kats or HoverCat?',
+    a: 'Syku Kats are the cats. HoverCat is the Mac app they come in, and the name on your download and your receipt.',
+  },
   {
     q: 'Is it safe to install?',
     a: 'HoverCat is signed with our Apple Developer ID and notarized by Apple, which means Apple has scanned it for malware. It asks for Screen Recording, Microphone or Accessibility only when you first use the feature that needs it, and the cat works without any of them.',
@@ -87,12 +93,44 @@ const faq = [
   },
 ];
 
-const title = 'HoverCat: a pixel cat that sits on your Mac windows';
-const description = `A pixel cat for your Mac. It walks your screen, naps on your windows and talks back. ${price}, paid once, and half back if you post a video of it.`;
+const kats = 'Syku Kats';
+const tagline = 'Just a bunch of useful, cute cats that roam over your desktop.';
+const title = `${kats}: useful, cute cats that roam over your Mac desktop`;
+const description = `${tagline} They perch on your windows, nap there and talk back. ${price}, paid once, and half back if you post a video.`;
+
+// Pixel clouds that drift behind the page. Each shape is drawn here in characters: # is the lit
+// top of the cloud, o its shaded underside. `u` is how many CSS pixels one character is, `x0`
+// where the cloud is when the page opens, `t` how long it takes to cross.
+const shapes = {
+  big: ['.......#####........', '.....#########......', '...############.###.', '..##################', '.###################', '####################', 'oooooooooooooooooooo', '.oooooooooooooooooo.'],
+  mid: ['....####......', '..########.##.', '.#############', '##############', 'oooooooooooooo', '.oooooooooooo.'],
+  small: ['...###....', '.#######..', '##########', 'oooooooooo', '.oooooooo.'],
+};
+/** The rows as one SVG path: a rectangle for each run of `mark` in each row. */
+const pathOf = (rows: string[], mark: string) =>
+  rows
+    .flatMap((row, y) => [...row.matchAll(new RegExp(`[${mark}]+`, 'g'))].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`))
+    .join('');
+const clouds = [
+  { shape: 'big', top: '96px', u: 8, x0: '64vw', t: 170 },
+  { shape: 'small', top: '236px', u: 4, x0: '20vw', t: 120 },
+  { shape: 'mid', top: '452px', u: 8, x0: '86vw', t: 200 },
+  { shape: 'small', top: '690px', u: 8, x0: '44vw', t: 150 },
+  { shape: 'mid', top: '19%', u: 4, x0: '72vw', t: 130 },
+  { shape: 'big', top: '31%', u: 8, x0: '6vw', t: 190 },
+  { shape: 'small', top: '45%', u: 4, x0: '58vw', t: 110 },
+  { shape: 'mid', top: '57%', u: 8, x0: '32vw', t: 180 },
+  { shape: 'big', top: '86%', u: 4, x0: '78vw', t: 160 },
+  { shape: 'small', top: '94%', u: 8, x0: '24vw', t: 140 },
+].map((c) => {
+  const rows = shapes[c.shape as keyof typeof shapes];
+  return { ...c, cols: rows[0].length, rows: rows.length, lit: pathOf(rows, '#'), shade: pathOf(rows, 'o') };
+});
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'HoverCat',
+  alternateName: kats,
   description,
   operatingSystem: 'macOS 14 or later',
   applicationCategory: 'EntertainmentApplication',
@@ -104,14 +142,24 @@ const jsonLd = {
 
 <Base title={title} description={description} ogImage="/og/hovercat.png" jsonLd={jsonLd} bodyClass="page-hovercat">
   <div class="hc" id="hc" style={`--sheet: url("${coats[0].sheet}")`}>
+    {/* The sky: pixel clouds drifting behind everything. Decoration only. */}
+    <div class="hc-sky" aria-hidden="true">
+      {clouds.map((c) => (
+        <svg class="hc-cloud" viewBox={`0 0 ${c.cols} ${c.rows}`} shape-rendering="crispEdges" style={`top: ${c.top}; --w: ${c.cols * c.u}px; --h: ${c.rows * c.u}px; --x0: ${c.x0}; --t: ${c.t}s`}>
+          <path class="hc-cloud__lit" d={c.lit} />
+          <path class="hc-cloud__shade" d={c.shade} />
+        </svg>
+      ))}
+    </div>
+
     <section class="hc-hero">
       <div class="container">
-        <h1 class="hc-display hc-hero__title" data-ledge="text" data-ledge-drop="0.2">A cat that sits on your windows.</h1>
-        <p class="hc-lead">A pixel cat for your Mac. It walks your screen, naps on your windows and talks back.</p>
+        <h1 class="hc-display hc-hero__title" data-ledge="text" data-ledge-drop="0.2">{kats}</h1>
+        <p class="hc-lead hc-hero__tagline">{tagline}</p>
 
         <div class="hc-buy js-buy" data-state="loading">
           <div class="hc-buy__row">
-            <button type="button" class="hc-btn js-buy-button" data-e="hovercat-buy">Buy HoverCat for {price}</button>
+            <button type="button" class="hc-btn js-buy-button" data-e="hovercat-buy">Buy {kats} for {price}</button>
             <a class="hc-btn js-download" href="/pay/api/download/hovercat" data-e="hovercat-download" hidden>Download for Mac</a>
             <p class="hc-buy__offer">Paid once. Post a video of your cat and get {back} back.</p>
           </div>
@@ -121,13 +169,13 @@ const jsonLd = {
           </div>
           <p class="hc-buy__status js-status" role="status" aria-live="polite"></p>
           <p class="hc-buy__fine">
-            For macOS 14 or later. Notarized by Apple.
+            You get HoverCat, the Mac app they live in. For macOS 14 or later, notarized by Apple.
             <a class="hc-link js-account-link" href="/account/" data-e="hovercat-account">Bought it already? Your account</a>
           </p>
           <noscript><p class="hc-buy__fine">Buying needs JavaScript, to open Google's sign-in and Razorpay's checkout. Without it, write to {site.email}.</p></noscript>
         </div>
 
-        <p class="hc-hero__hint">That is the real cat. Pet it, or pick it up and let go.</p>
+        <p class="hc-hero__hint">That is a real one. Pet it, or pick it up and let go.</p>
       </div>
     </section>
 
@@ -150,16 +198,16 @@ const jsonLd = {
           </div>
           <div class="hc-desk__dock" id="desk-dock" data-ledge aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           {deskCats.map((c) => (
-            <span class="js-desk-cat" hidden data-name={c.name} data-sheet={c.sheet} data-on={c.on} data-at={c.at} data-rest={c.rest} data-span={'span' in c ? c.span : undefined}></span>
+            <span class="js-desk-cat" hidden data-name={c.name} data-sheet={c.sheet} data-on={c.on} data-at={c.at} data-rest={c.rest} data-span={'span' in c ? c.span : undefined} data-asleep={'asleep' in c ? 'yes' : undefined}></span>
           ))}
         </div>
-        <p class="hc-desk__note">These four are live. Pet one, or pick one up and drop it. On your Mac there is one cat: the one you pick.</p>
+        <p class="hc-desk__note">These four are live. Tap a sleeping one and it wakes for a moment. Pick one up and drop it. On your Mac there is one cat: the one you pick.</p>
       </div>
     </section>
 
     <section class="hc-section" aria-labelledby="coats-title">
       <div class="container">
-        <h2 class="hc-display" id="coats-title" data-ledge="text" data-ledge-drop="0.2">Eight cats. Pick yours.</h2>
+        <h2 class="hc-display" id="coats-title" data-ledge="text" data-ledge-drop="0.2">Eight {kats}. Pick yours.</h2>
         <p class="hc-lead">Change your mind whenever you like, in Cat Settings.</p>
         <div class="hc-coats" role="radiogroup" aria-label="Which cat">
           {coats.map((c, i) => (
@@ -308,7 +356,7 @@ const jsonLd = {
         <h2 class="hc-display" id="last-title">Take one home.</h2>
         <div class="hc-buy js-buy" data-state="loading">
           <div class="hc-buy__row">
-            <button type="button" class="hc-btn js-buy-button" data-ledge data-e="hovercat-buy-end">Buy HoverCat for {price}</button>
+            <button type="button" class="hc-btn js-buy-button" data-ledge data-e="hovercat-buy-end">Buy {kats} for {price}</button>
             <a class="hc-btn js-download" href="/pay/api/download/hovercat" data-e="hovercat-download" hidden>Download for Mac</a>
             <p class="hc-buy__offer">Paid once. Post a video of your cat and get {back} back.</p>
           </div>
@@ -346,6 +394,7 @@ const jsonLd = {
         home: true,
         span: c.dataset.span ? (c.dataset.span.split(',').map(Number) as [number, number]) : undefined,
         rest: c.dataset.rest as Pose,
+        asleep: c.dataset.asleep === 'yes',
       });
     }
 

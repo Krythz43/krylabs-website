@@ -52,6 +52,8 @@ export type CatOptions = {
   span?: [number, number];
   /** How it is drawn when the visitor has asked for less motion. */
   rest?: Pose;
+  /** Starts out asleep, so there is a sleeping cat to wake as soon as the page is up. */
+  asleep?: boolean;
 };
 
 export function startCat(root: HTMLElement, opts: CatOptions = {}) {
@@ -90,6 +92,8 @@ export function startCat(root: HTMLElement, opts: CatOptions = {}) {
   let awake = 0; // things done since the last nap
   let scrolledAt = 0;
   let pets = 0;
+  // Woken from a nap by a tap: it looks about for a moment, then yawns and goes back to sleep.
+  let dozing = false;
 
   // ---------------------------------------------------------------- edges
   const navHeight = () => (document.getElementById('nav')?.offsetHeight ?? 64) + 6;
@@ -181,6 +185,7 @@ export function startCat(root: HTMLElement, opts: CatOptions = {}) {
       return;
     }
     if (mode === 'jump' || mode === 'fall') return;
+    if (mode === 'sleep' || mode === 'yawn') dozing = true;
     awake = 0;
     be('alert', 0.9, 'alert');
   }
@@ -211,6 +216,8 @@ export function startCat(root: HTMLElement, opts: CatOptions = {}) {
       return be('walk', 0, target > x ? 'walkRight' : 'walkLeft');
     }
     if (roll < 0.64 && others.length) return hopTo(others[Math.floor(Math.random() * others.length)]);
+    // A cat with a home naps often, as the app's does on a window it has settled on.
+    if (opts.home && awake > 2 && roll >= 0.66) return be('yawn', 1.1, 'yawn');
     if (roll < 0.8) return be('wash', rand(1.8, 3.2), 'wash');
     if (awake > 4 && roll < 0.95) return be('yawn', 1.1, 'yawn');
     return sit();
@@ -236,7 +243,12 @@ export function startCat(root: HTMLElement, opts: CatOptions = {}) {
     switch (mode) {
       case 'sit':
         pose = since % 3.4 > 3.25 ? 'blink' : 'idle';
-        if (since > until) think();
+        if (since > until) {
+          if (dozing) {
+            dozing = false;
+            be('yawn', 1.1, 'yawn');
+          } else think();
+        }
         break;
       case 'walk': {
         const dir = Math.sign(target - x);
@@ -250,7 +262,8 @@ export function startCat(root: HTMLElement, opts: CatOptions = {}) {
       case 'wash':
       case 'alert':
       case 'cheer':
-        if (since > until) sit();
+        // A cat that was woken stays up a few seconds, long enough to see it was you.
+        if (since > until) sit(dozing ? rand(2.2, 3.6) : undefined);
         break;
       case 'yawn':
         if (since > until) be('sleep', rand(9, 18), 'sleep');
@@ -376,6 +389,7 @@ export function startCat(root: HTMLElement, opts: CatOptions = {}) {
       ledge = first;
       y = first.y;
       if (still) pose = opts.rest ?? 'idle';
+      else if (opts.asleep) be('sleep', rand(7, 13), 'sleep');
       else sit(rand(0.4, 2.4));
       draw(0);
     } else {
