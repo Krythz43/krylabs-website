@@ -226,7 +226,7 @@ can download. A buyer signs in with Google, pays through Razorpay, and finds the
 
 **The pages**
 
-- **Two names.** The cats are called Syku Kats (the owner's name for them, 2026-12-24), with the
+- **Two names.** The cats are called Sykyu Cats (the owner's name for them, 2026-12-24), with the
   line "Just a bunch of useful, cute cats that roam over your desktop." That is the headline, the
   buy button and the share card. HoverCat is the Mac app they come in: it stays the name of the
   thing sold (`PRODUCTS.hovercat.name`), of the download, of the receipt and in the legal pages, and

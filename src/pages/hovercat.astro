@@ -1,6 +1,6 @@
 ---
 // HoverCat's own page: what the cat does, the eight coats, the price and the video cashback.
-// The cats have a name of their own, Syku Kats, and a line that goes with it; HoverCat is the Mac
+// The cats have a name of their own, Sykyu Cats, and a line that goes with it; HoverCat is the Mac
 // app they come in, and stays the name on the download, the receipt and the legal pages.
 // Buying needs a Google sign-in, so the download can be found again from /account/. The price
 // and the cashback are read from payments/rules.mjs, which is what the payments service
@@ -64,8 +64,8 @@ const steps = [
 
 const faq = [
   {
-    q: 'Syku Kats or HoverCat?',
-    a: 'Syku Kats are the cats. HoverCat is the Mac app they come in, and the name on your download and your receipt.',
+    q: 'Sykyu Cats or HoverCat?',
+    a: 'Sykyu Cats are the cats. HoverCat is the Mac app they come in, and the name on your download and your receipt.',
   },
   {
     q: 'Is it safe to install?',
@@ -93,9 +93,9 @@ const faq = [
   },
 ];
 
-const kats = 'Syku Kats';
+const catsName = 'Sykyu Cats';
 const tagline = 'Just a bunch of useful, cute cats that roam over your desktop.';
-const title = `${kats}: useful, cute cats that roam over your Mac desktop`;
+const title = `${catsName}: useful, cute cats that roam over your Mac desktop`;
 const description = `${tagline} They perch on your windows, nap there and talk back. ${price}, paid once, and half back if you post a video.`;
 
 // Pixel clouds that drift behind the page. Each shape is drawn here in characters: # is the lit
@@ -130,7 +130,7 @@ const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'HoverCat',
-  alternateName: kats,
+  alternateName: catsName,
   description,
   operatingSystem: 'macOS 14 or later',
   applicationCategory: 'EntertainmentApplication',
@@ -154,12 +154,12 @@ const jsonLd = {
 
     <section class="hc-hero">
       <div class="container">
-        <h1 class="hc-display hc-hero__title" data-ledge="text" data-ledge-drop="0.2">{kats}</h1>
+        <h1 class="hc-display hc-hero__title" data-ledge="text" data-ledge-drop="0.2">{catsName}</h1>
         <p class="hc-lead hc-hero__tagline">{tagline}</p>
 
         <div class="hc-buy js-buy" data-state="loading">
           <div class="hc-buy__row">
-            <button type="button" class="hc-btn js-buy-button" data-e="hovercat-buy">Buy {kats} for {price}</button>
+            <button type="button" class="hc-btn js-buy-button" data-e="hovercat-buy">Buy {catsName} for {price}</button>
             <a class="hc-btn js-download" href="/pay/api/download/hovercat" data-e="hovercat-download" hidden>Download for Mac</a>
             <p class="hc-buy__offer">Paid once. Post a video of your cat and get {back} back.</p>
           </div>
@@ -207,7 +207,7 @@ const jsonLd = {
 
     <section class="hc-section" aria-labelledby="coats-title">
       <div class="container">
-        <h2 class="hc-display" id="coats-title" data-ledge="text" data-ledge-drop="0.2">Eight {kats}. Pick yours.</h2>
+        <h2 class="hc-display" id="coats-title" data-ledge="text" data-ledge-drop="0.2">Eight {catsName}. Pick yours.</h2>
         <p class="hc-lead">Change your mind whenever you like, in Cat Settings.</p>
         <div class="hc-coats" role="radiogroup" aria-label="Which cat">
           {coats.map((c, i) => (
@@ -356,7 +356,7 @@ const jsonLd = {
         <h2 class="hc-display" id="last-title">Take one home.</h2>
         <div class="hc-buy js-buy" data-state="loading">
           <div class="hc-buy__row">
-            <button type="button" class="hc-btn js-buy-button" data-ledge data-e="hovercat-buy-end">Buy {kats} for {price}</button>
+            <button type="button" class="hc-btn js-buy-button" data-ledge data-e="hovercat-buy-end">Buy {catsName} for {price}</button>
             <a class="hc-btn js-download" href="/pay/api/download/hovercat" data-e="hovercat-download" hidden>Download for Mac</a>
             <p class="hc-buy__offer">Paid once. Post a video of your cat and get {back} back.</p>
           </div>
