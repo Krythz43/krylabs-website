@@ -1,0 +1,440 @@
+---
+// HoverCat's own page: what the cat does, the eight coats, the price and the video cashback.
+// Buying needs a Google sign-in, so the download can be found again from /account/. The price
+// and the cashback are read from payments/rules.mjs, which is what the payments service
+// charges and refunds from, so the page cannot promise a different figure.
+//
+// The cat that walks on this page is the app's own art, driven by src/scripts/cat.ts.
+import '@fontsource/jersey-10/latin-400.css';
+import '../styles/hovercat.css';
+import Base from '../layouts/Base.astro';
+import { site } from '../lib/site';
+import { PRODUCTS, CASHBACK, cashbackFor, rupees, platformList } from '../../payments/rules.mjs';
+import ginger from '../assets/hovercat/cat-ginger.png';
+import grey from '../assets/hovercat/cat-grey.png';
+import tuxedo from '../assets/hovercat/cat-tuxedo.png';
+import black from '../assets/hovercat/cat-black.png';
+import siamese from '../assets/hovercat/cat-siamese.png';
+import calico from '../assets/hovercat/cat-calico.png';
+import white from '../assets/hovercat/cat-white.png';
+import brown from '../assets/hovercat/cat-brown.png';
+
+const price = rupees(PRODUCTS.hovercat.paise);
+const back = rupees(cashbackFor(PRODUCTS.hovercat.paise));
+
+// The names are the app's own (Coat.title in the HoverCat repo's SpriteSheet.swift).
+const coats = [
+  { id: 'ginger', name: 'Mango', sheet: ginger.src },
+  { id: 'grey', name: 'Pebble', sheet: grey.src },
+  { id: 'tuxedo', name: 'Domino', sheet: tuxedo.src },
+  { id: 'black', name: 'Midnight', sheet: black.src },
+  { id: 'siamese', name: 'Latte', sheet: siamese.src },
+  { id: 'calico', name: 'Patches', sheet: calico.src },
+  { id: 'white', name: 'Mochi', sheet: white.src },
+  { id: 'brown', name: 'Cocoa', sheet: brown.src },
+];
+
+// What each kind of AI lets the cat do. True of the app as built: only Claude Code gets the
+// tools (reminders, memory, pointing); an API key gets chat and the screen; the other
+// command-line tools get chat alone.
+const brains = [
+  { with: 'Claude Code on your Mac', does: 'Everything on this page.' },
+  { with: 'An API key from Anthropic, OpenAI or Groq', does: 'Chat, by typing or by voice, and it can see your screen. Groq has a free tier.' },
+  { with: 'Codex, Gemini or opencode on your Mac', does: 'Chat, by typing or by voice.' },
+  { with: 'No AI at all', does: 'Still a cat. It walks, perches, naps and runs your focus timer.' },
+];
+
+const steps = [
+  `Buy HoverCat for ${price}.`,
+  `Post a video of your cat on your Mac. ${platformList} all count.`,
+  'Paste the link to the post in your account.',
+  `We look at it within ${CASHBACK.reviewDays} working days and refund ${back} to the card or UPI you paid with.`,
+];
+
+const faq = [
+  {
+    q: 'Is it safe to install?',
+    a: 'HoverCat is signed with our Apple Developer ID and notarized by Apple, which means Apple has scanned it for malware. It asks for Screen Recording, Microphone or Accessibility only when you first use the feature that needs it, and the cat works without any of them.',
+  },
+  {
+    q: 'How do I make it go away?',
+    a: 'Right-click the cat, or the cat in your menu bar, and choose Quit. It opens at login only if you said yes when it asked.',
+  },
+  {
+    q: 'Does the price include the AI?',
+    a: 'No. The cat thinks with an AI you bring: a tool already on your Mac, or your own API key. Groq gives out free keys that are enough to chat. Without any AI it is still a cat that walks, perches, naps and times your focus sessions.',
+  },
+  {
+    q: 'Do I pay again later?',
+    a: `No. ${price} is paid once and there is no subscription. New builds show up in your account.`,
+  },
+  {
+    q: 'What if it does not work on my Mac?',
+    a: `Write to ${site.email} within 7 days of buying, with your payment ID. We fix it or refund you in full.`,
+  },
+  {
+    q: 'I bought it. Where is my download?',
+    a: 'In your account, whenever you need it. Sign in with the Google account you bought it with.',
+  },
+];
+
+const title = 'HoverCat: a pixel cat that sits on your Mac windows';
+const description = `A pixel cat for your Mac. It walks your screen, naps on your windows and talks back. ${price}, paid once, and half back if you post a video of it.`;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'HoverCat',
+  description,
+  operatingSystem: 'macOS 14 or later',
+  applicationCategory: 'EntertainmentApplication',
+  url: `${site.url}/hovercat/`,
+  publisher: { '@type': 'Organization', name: site.name, url: site.url },
+  offers: { '@type': 'Offer', price: String(PRODUCTS.hovercat.paise / 100), priceCurrency: PRODUCTS.hovercat.currency },
+};
+---
+
+<Base title={title} description={description} ogImage="/og/hovercat.png" jsonLd={jsonLd} bodyClass="page-hovercat">
+  <div class="hc" id="hc" style={`--sheet: url("${coats[0].sheet}")`}>
+    <section class="hc-hero">
+      <div class="container">
+        <h1 class="hc-display hc-hero__title" data-ledge="text" data-ledge-drop="0.2">A cat that sits on your windows.</h1>
+        <p class="hc-lead">A pixel cat for your Mac. It walks your screen, naps on your windows and talks back.</p>
+
+        <div class="hc-buy js-buy" data-state="loading">
+          <div class="hc-buy__row">
+            <button type="button" class="hc-btn js-buy-button" data-e="hovercat-buy">Buy HoverCat for {price}</button>
+            <a class="hc-btn js-download" href="/pay/api/download/hovercat" data-e="hovercat-download" hidden>Download for Mac</a>
+            <p class="hc-buy__offer">Paid once. Post a video of your cat and get {back} back.</p>
+          </div>
+          <div class="hc-buy__signin js-signin" hidden>
+            <p>Sign in with Google first, so your download stays in your account.</p>
+            <div class="js-gsi"></div>
+          </div>
+          <p class="hc-buy__status js-status" role="status" aria-live="polite"></p>
+          <p class="hc-buy__fine">
+            For macOS 14 or later. Notarized by Apple.
+            <a class="hc-link js-account-link" href="/account/" data-e="hovercat-account">Bought it already? Your account</a>
+          </p>
+          <noscript><p class="hc-buy__fine">Buying needs JavaScript, to open Google's sign-in and Razorpay's checkout. Without it, write to {site.email}.</p></noscript>
+        </div>
+
+        <p class="hc-hero__hint">That is the real cat. Pet it, or pick it up and let go.</p>
+      </div>
+    </section>
+
+    <section class="hc-section" aria-labelledby="coats-title">
+      <div class="container">
+        <h2 class="hc-display" id="coats-title" data-ledge="text" data-ledge-drop="0.2">Eight cats. Pick yours.</h2>
+        <p class="hc-lead">Change your mind whenever you like, in Cat Settings.</p>
+        <div class="hc-coats" role="radiogroup" aria-label="Which cat">
+          {coats.map((c, i) => (
+            <label class="hc-coat" data-e={`hovercat-coat-${c.id}`}>
+              <input type="radio" name="coat" value={c.id} data-sheet={c.sheet} checked={i === 0} />
+              <span class="hc-coat__face"><span class="hc-sprite" style={`--sheet: url("${c.sheet}"); --col: 0; --row: 0`} aria-hidden="true"></span></span>
+              <span class="hc-coat__name">{c.name}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="hc-section" aria-labelledby="does-title">
+      <div class="container">
+        <h2 class="hc-display" id="does-title" data-ledge="text" data-ledge-drop="0.2">What it does on your Mac</h2>
+
+        <div class="hc-rows">
+          <article class="hc-row">
+            <div class="hc-row__words">
+              <h3>Sits where you work</h3>
+              <p>It picks a window, jumps up, walks along the top edge and falls asleep there. Move the window and it rides along. Close the window and it hops off. Ask, and it sits on your Dock.</p>
+            </div>
+            <div class="hc-scene hc-scene--perch" aria-hidden="true">
+              <span class="hc-sprite hc-sprite--sleep"></span>
+              <div class="hc-window">
+                <div class="hc-window__bar"><i></i><i></i><i></i></div>
+                <div class="hc-window__body"><b style="width: 62%"></b><b style="width: 84%"></b><b style="width: 48%"></b><b style="width: 71%"></b></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="hc-row">
+            <div class="hc-row__words">
+              <h3>Answers when you talk</h3>
+              <p>Tap <kbd>⌥⌘C</kbd> and type, or hold the keys and speak. With "see screen" switched on, your message carries a screenshot, so the cat knows what you are looking at. Switch it off in the bubble whenever you like.</p>
+            </div>
+            <div class="hc-scene hc-scene--chat" aria-hidden="true">
+              <div class="hc-bubble">
+                <div class="hc-bubble__in">
+                  <p class="hc-bubble__you">what does this error mean?</p>
+                  <p>You closed a bracket twice on line 42. Delete one.</p>
+                </div>
+              </div>
+              <span class="hc-sprite" style="--col: 0; --row: 0"></span>
+            </div>
+          </article>
+
+          <article class="hc-row">
+            <div class="hc-row__words">
+              <h3>Walks over and points</h3>
+              <p>Ask where something is. The cat walks to it and draws a circle around it, on your real screen. The ink stays until you click the thing. This one needs Claude Code as the cat's brain.</p>
+            </div>
+            <div class="hc-scene hc-scene--point" aria-hidden="true">
+              <div class="hc-window">
+                <div class="hc-window__bar"><i></i><i></i><i></i></div>
+                <div class="hc-window__body hc-list">
+                  <span><b style="width: 44%"></b></span>
+                  <span><b style="width: 58%"></b></span>
+                  <span>
+                    <em>Wallpaper
+                      <svg viewBox="0 0 200 60" preserveAspectRatio="none"><path d="M22 34 C 18 10, 170 2, 186 26 C 196 50, 40 60, 16 42 C 4 30, 30 12, 104 8" /></svg>
+                    </em>
+                  </span>
+                  <span><b style="width: 36%"></b></span>
+                </div>
+              </div>
+              <span class="hc-sprite hc-sprite--point"></span>
+            </div>
+          </article>
+
+          <article class="hc-row">
+            <div class="hc-row__words">
+              <h3>Keeps you at it</h3>
+              <p>Start a focus session: 25 minutes of work, 5 of rest, with the countdown in your menu bar. If you drift, it says one short line and goes quiet. With Claude Code, "remind me in 10 minutes to stretch" sets a real reminder. All of this is off until you turn it on.</p>
+            </div>
+            <div class="hc-scene hc-scene--focus" aria-hidden="true">
+              <div class="hc-menubar"><b style="width: 34px"></b><b style="width: 22px"></b><b style="width: 28px"></b><span><span class="hc-sprite" style="--col: 0; --row: 0"></span>24:13</span></div>
+              <div class="hc-says">
+                <div class="hc-bubble"><div class="hc-bubble__in"><p>Back to the thesis. 24 minutes left.</p></div></div>
+                <span class="hc-sprite" style="--col: 1; --row: 0"></span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <ul class="hc-quiet">
+          <li><strong>It never takes your keyboard.</strong> Its bubbles do not steal focus from what you are typing.</li>
+          <li><strong>It is light.</strong> About 40 MB of memory and under 1% of a processor while idle, measured on the Mac it was built on.</li>
+          <li><strong>It leaves when told.</strong> Quit is in its menu, and it opens at login only if you say yes.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="hc-section" aria-labelledby="need-title">
+      <div class="container hc-two">
+        <div>
+          <h2 class="hc-display" id="need-title" data-ledge="text" data-ledge-drop="0.2">What you need</h2>
+          <p class="hc-lead">A Mac on macOS 14 or later. For the talking part, an AI you already use.</p>
+          <dl class="hc-brains">
+            {brains.map((b) => (
+              <div>
+                <dt>{b.with}</dt>
+                <dd>{b.does}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div>
+          <h2 class="hc-display" id="sees-title">What it sees</h2>
+          <p class="hc-lead">Nothing goes to Krylabs. The app has no account, no analytics and no ads.</p>
+          <dl class="hc-brains">
+            <div>
+              <dt>Your screen</dt>
+              <dd>Only for a message you send with "see screen" on, and for Smart nudges if you switch them on. The screenshot goes to the AI you chose and is deleted from your Mac straight after.</dd>
+            </div>
+            <div>
+              <dt>Your voice</dt>
+              <dd>Only while you hold <kbd>⌥⌘C</kbd>. Speech is turned into text on your Mac when your language allows it.</dd>
+            </div>
+            <div>
+              <dt>Your windows</dt>
+              <dd>Their outlines, so it knows where to sit. It does not read what is in them.</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="hc-night" aria-labelledby="back-title" id="cashback">
+      <div class="container">
+        <h2 class="hc-display" id="back-title" data-ledge="text" data-ledge-drop="0.2">Post a video. Get half back.</h2>
+        <p class="hc-lead">Show your cat to the internet and we refund {back} of the {price} you paid.</p>
+        <ol class="hc-steps">
+          {steps.map((s) => <li>{s}</li>)}
+        </ol>
+        <p class="hc-night__fine">
+          One cashback for each purchase. The post has to be public, your own, show HoverCat running on your Mac, and stay up
+          for {CASHBACK.keepDays} days. <a class="hc-link" href="/legal/refunds/#hovercat-cashback">The full terms</a>
+        </p>
+      </div>
+    </section>
+
+    <section class="hc-section" aria-labelledby="faq-title">
+      <div class="container hc-faq">
+        <h2 class="hc-display" id="faq-title" data-ledge="text" data-ledge-drop="0.2">Fair questions</h2>
+        <div>
+          {faq.map((f) => (
+            <details class="hc-faq__item">
+              <summary>{f.q}</summary>
+              <p>{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <section class="hc-section hc-last" aria-labelledby="last-title">
+      <div class="container">
+        <h2 class="hc-display" id="last-title">Take one home.</h2>
+        <div class="hc-buy js-buy" data-state="loading">
+          <div class="hc-buy__row">
+            <button type="button" class="hc-btn js-buy-button" data-ledge data-e="hovercat-buy-end">Buy HoverCat for {price}</button>
+            <a class="hc-btn js-download" href="/pay/api/download/hovercat" data-e="hovercat-download" hidden>Download for Mac</a>
+            <p class="hc-buy__offer">Paid once. Post a video of your cat and get {back} back.</p>
+          </div>
+          <div class="hc-buy__signin js-signin" hidden>
+            <p>Sign in with Google first, so your download stays in your account.</p>
+            <div class="js-gsi"></div>
+          </div>
+          <p class="hc-buy__status js-status" role="status" aria-live="polite"></p>
+          <p class="hc-buy__fine">
+            Paid through Razorpay, so {site.name} never sees your card. Refunds follow the
+            <a class="hc-link" href="/legal/refunds/">Cancellation &amp; Refunds</a> policy.
+          </p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // The page's two jobs: run the cat, and sell it. The buy boxes (one under the headline, one
+    // at the end) share one state: what the store says is on sale, and who is signed in.
+    import { startCat } from '../scripts/cat';
+    import { getShop, getMe, googleButton, checkout, contact, type Me, type Shop } from '../scripts/store';
+
+    const root = document.getElementById('hc') as HTMLElement;
+    const cat = startCat(root);
+
+    // ---- the coat picker. The choice is kept on this device, and nowhere else.
+    const radios = [...document.querySelectorAll<HTMLInputElement>('input[name="coat"]')];
+    const wear = (r: HTMLInputElement) => cat.wear(r.dataset.sheet as string);
+    let kept: string | null = null;
+    try {
+      kept = localStorage.getItem('hovercat-coat');
+    } catch {}
+    const before = radios.find((r) => r.value === kept);
+    if (before && !before.checked) {
+      before.checked = true;
+      wear(before);
+    }
+    for (const r of radios) {
+      r.addEventListener('change', () => {
+        wear(r);
+        try {
+          localStorage.setItem('hovercat-coat', r.value);
+        } catch {}
+      });
+    }
+
+    // ---- who sent this visitor. A buyer's share link ends in ?via=<code>; it is remembered
+    // until they buy, so the buyer who sent them can be told it worked.
+    let via: string | null = new URLSearchParams(location.search).get('via');
+    try {
+      if (via && /^[a-f0-9]{10}$/.test(via)) localStorage.setItem('hovercat-via', via);
+      else via = localStorage.getItem('hovercat-via');
+    } catch {}
+
+    // ---- buying
+    type Box = { el: HTMLElement; buy: HTMLButtonElement; download: HTMLAnchorElement; signin: HTMLElement; gsi: HTMLElement; status: HTMLElement };
+    const boxes: Box[] = [...document.querySelectorAll<HTMLElement>('.js-buy')].map((el) => ({
+      el,
+      buy: el.querySelector('.js-buy-button') as HTMLButtonElement,
+      download: el.querySelector('.js-download') as HTMLAnchorElement,
+      signin: el.querySelector('.js-signin') as HTMLElement,
+      gsi: el.querySelector('.js-gsi') as HTMLElement,
+      status: el.querySelector('.js-status') as HTMLElement,
+    }));
+    const label = boxes[0].buy.textContent as string;
+    let shop: Shop | null = null;
+    let me: Me | null = null;
+    let busy = false;
+
+    function render() {
+      const product = shop?.products.hovercat;
+      const owned = Boolean(me?.products.hovercat?.owned);
+      const state = owned ? 'owned' : !shop ? 'down' : !product?.on_sale ? 'soon' : 'buy';
+      for (const b of boxes) {
+        b.el.dataset.state = state;
+        b.buy.hidden = owned;
+        b.download.hidden = !owned;
+        b.buy.disabled = busy || state === 'soon';
+        b.buy.textContent = state === 'soon' ? 'On sale soon' : label;
+        if (owned) b.signin.hidden = true;
+      }
+      for (const a of document.querySelectorAll<HTMLElement>('.js-account-link')) {
+        a.textContent = owned ? 'Your account and the cashback' : me ? `Signed in as ${me.user.email}. Your account` : 'Bought it already? Your account';
+      }
+    }
+    const say = (b: Box, text: string) => {
+      for (const other of boxes) other.status.textContent = other === b ? text : '';
+    };
+
+    async function pay(b: Box) {
+      busy = true;
+      render();
+      const outcome = await checkout('hovercat', { via, color: '#2e1c2c', say: (t) => say(b, t) });
+      busy = false;
+      if (outcome.state === 'paid' || outcome.state === 'owned') {
+        me = (await getMe()) ?? me;
+        // The service has confirmed the payment; if the account read fails, say so plainly.
+        if (!me?.products.hovercat?.owned) {
+          say(b, 'Paid. Open your account to download HoverCat.');
+          render();
+          return;
+        }
+        render();
+        say(b, outcome.state === 'paid' ? 'Paid. HoverCat is yours. Your account has the download, and the cashback when you post your video.' : 'You already own HoverCat. Here is your download.');
+        try {
+          localStorage.removeItem('hovercat-via');
+        } catch {}
+        (window as any).countClick?.('hovercat-paid');
+        cat.cheer(b.download);
+        return;
+      }
+      render();
+    }
+
+    for (const b of boxes) {
+      b.buy.addEventListener('click', async () => {
+        if (busy) return;
+        if (!shop) {
+          shop = await getShop();
+          render();
+          if (!shop) return say(b, `Could not reach the store. Try again in a minute, or write to ${contact}.`);
+          if (!shop.products.hovercat?.on_sale) return;
+        }
+        if (me) return pay(b);
+        // Not signed in yet: show Google's button here, and carry on to the payment after it.
+        b.signin.hidden = false;
+        say(b, '');
+        const shown = await googleButton(
+          b.gsi,
+          async () => {
+            me = await getMe();
+            b.signin.hidden = true;
+            render();
+            if (me && !me.products.hovercat?.owned) pay(b);
+            else if (me) say(b, 'You already own HoverCat. Here is your download.');
+          },
+          (t) => say(b, t),
+        );
+        if (!shown) b.signin.hidden = true;
+      });
+    }
+
+    Promise.all([getShop(), getMe()]).then(([s, m]) => {
+      shop = s;
+      me = m;
+      render();
+    });
+  </script>
+</Base>

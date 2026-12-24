@@ -19,6 +19,8 @@ interface Props {
   /** JSON-LD object(s) to embed, already shaped. */
   jsonLd?: object | object[];
   noindex?: boolean;
+  /** A class for <body>, for a page that wears its own palette (HoverCat). */
+  bodyClass?: string;
 }
 
 const {
@@ -29,6 +31,7 @@ const {
   published,
   jsonLd,
   noindex = false,
+  bodyClass,
 } = Astro.props;
 
 // Canonical URLs carry a trailing slash, matching the sitemap and the /about/index.html
@@ -42,6 +45,9 @@ const navLinks = [
   { href: `/#${HOME_IDS.services}`, label: 'Services' },
   { href: '/about/', label: 'About' },
   { href: `/#${HOME_IDS.contact}`, label: 'Contact' },
+  // Where a buyer signs in to find a download. Hidden on the narrowest phones, where five
+  // links do not fit; the footer has it too.
+  { href: '/account/', label: 'Account', wide: true },
 ];
 
 const footerLinks = [
@@ -53,6 +59,8 @@ const footerLinks = [
   { href: '/legal/shipping/', label: 'Delivery' },
   { href: '/legal/pricing/', label: 'Pricing' },
   { href: '/pay/', label: 'Audit or call' },
+  { href: '/hovercat/', label: 'HoverCat' },
+  { href: '/account/', label: 'Account' },
   { href: '/legal/contact/', label: 'Contact' },
 ];
 
@@ -94,13 +102,13 @@ const ldJson = (obj: object) => JSON.stringify(obj).replace(/</g, '\\u003c');
     <meta name="twitter:image" content={ogImageUrl} />
     {ld.map((obj) => <script type="application/ld+json" set:html={ldJson(obj)} />)}
   </head>
-  <body>
+  <body class={bodyClass}>
     <header class="nav" id={PAGE_IDS.nav}>
       <div class="container nav__inner">
         <a href="/" class="nav__logo">{site.name}</a>
         <nav class="nav__links" aria-label="Main">
           {navLinks.map((l) => (
-            <a href={l.href} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>
+            <a href={l.href} class={'wide' in l ? 'nav__wide' : undefined} aria-current={isCurrent(l.href) ? 'page' : undefined}>{l.label}</a>
           ))}
         </nav>
       </div>
