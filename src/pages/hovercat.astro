@@ -34,6 +34,15 @@ const coats = [
   { id: 'brown', name: 'Cocoa', sheet: brown.src },
 ];
 
+// The cats on the little desktop, and where each one starts: the four in the HoverCat repo's
+// nap-routine preview. `rest` is the pose drawn for a visitor who asked for less motion.
+const deskCats = [
+  { name: 'Mango', sheet: ginger.src, on: 'desk-light', at: 0.28, rest: 'idle' },
+  { name: 'Midnight', sheet: black.src, on: 'desk-dark', at: 0.72, rest: 'sleep' },
+  { name: 'Mochi', sheet: white.src, on: 'desk-dock', at: 0.2, rest: 'sleep', span: '0,0.5' },
+  { name: 'Patches', sheet: calico.src, on: 'desk-dock', at: 0.82, rest: 'wash', span: '0.5,1' },
+];
+
 // What each kind of AI lets the cat do. True of the app as built: only Claude Code gets the
 // tools (reminders, memory, pointing); an API key gets chat and the screen; the other
 // command-line tools get chat alone.
@@ -122,6 +131,32 @@ const jsonLd = {
       </div>
     </section>
 
+    {/* The cat's signature move, shown rather than drawn: a small desktop with two windows and a
+        Dock, and four of the cats living on it. Each is a real startCat() (src/scripts/cat.ts)
+        with its own coat and a home edge. The scene follows art/preview/cats-nap-routine.gif in
+        the HoverCat repo, which runs the same stroll, yawn, nap, wash routine. */}
+    <section class="hc-section" aria-labelledby="perch-title">
+      <div class="container">
+        <h2 class="hc-display" id="perch-title" data-ledge="text" data-ledge-drop="0.2">It perches on your windows.</h2>
+        <p class="hc-lead">It picks a window, jumps up, walks along the top edge and falls asleep there. Move the window and it rides along. Close the window and it hops off. Ask, and it sits on your Dock.</p>
+        <div class="hc-desk" id="desk" data-cat-scene>
+          <div class="hc-window hc-desk__win" id="desk-light" data-ledge>
+            <div class="hc-window__bar"><i></i><i></i><i></i></div>
+            <div class="hc-window__body"><b style="width: 58%"></b><b style="width: 82%"></b><b style="width: 44%"></b><b style="width: 67%"></b></div>
+          </div>
+          <div class="hc-window hc-desk__win hc-desk__win--dark" id="desk-dark" data-ledge>
+            <div class="hc-window__bar"><i></i><i></i><i></i></div>
+            <div class="hc-window__body"><b style="width: 72%"></b><b style="width: 40%"></b><b style="width: 86%"></b><b style="width: 53%"></b></div>
+          </div>
+          <div class="hc-desk__dock" id="desk-dock" data-ledge aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          {deskCats.map((c) => (
+            <span class="js-desk-cat" hidden data-name={c.name} data-sheet={c.sheet} data-on={c.on} data-at={c.at} data-rest={c.rest} data-span={'span' in c ? c.span : undefined}></span>
+          ))}
+        </div>
+        <p class="hc-desk__note">These four are live. Pet one, or pick one up and drop it. On your Mac there is one cat: the one you pick.</p>
+      </div>
+    </section>
+
     <section class="hc-section" aria-labelledby="coats-title">
       <div class="container">
         <h2 class="hc-display" id="coats-title" data-ledge="text" data-ledge-drop="0.2">Eight cats. Pick yours.</h2>
@@ -140,23 +175,9 @@ const jsonLd = {
 
     <section class="hc-section" aria-labelledby="does-title">
       <div class="container">
-        <h2 class="hc-display" id="does-title" data-ledge="text" data-ledge-drop="0.2">What it does on your Mac</h2>
+        <h2 class="hc-display" id="does-title" data-ledge="text" data-ledge-drop="0.2">What else it does</h2>
 
         <div class="hc-rows">
-          <article class="hc-row">
-            <div class="hc-row__words">
-              <h3>Sits where you work</h3>
-              <p>It picks a window, jumps up, walks along the top edge and falls asleep there. Move the window and it rides along. Close the window and it hops off. Ask, and it sits on your Dock.</p>
-            </div>
-            <div class="hc-scene hc-scene--perch" aria-hidden="true">
-              <span class="hc-sprite hc-sprite--sleep"></span>
-              <div class="hc-window">
-                <div class="hc-window__bar"><i></i><i></i><i></i></div>
-                <div class="hc-window__body"><b style="width: 62%"></b><b style="width: 84%"></b><b style="width: 48%"></b><b style="width: 71%"></b></div>
-              </div>
-            </div>
-          </article>
-
           <article class="hc-row">
             <div class="hc-row__words">
               <h3>Answers when you talk</h3>
@@ -308,11 +329,25 @@ const jsonLd = {
   <script>
     // The page's two jobs: run the cat, and sell it. The buy boxes (one under the headline, one
     // at the end) share one state: what the store says is on sale, and who is signed in.
-    import { startCat } from '../scripts/cat';
+    import { startCat, type Pose } from '../scripts/cat';
     import { getShop, getMe, googleButton, checkout, contact, type Me, type Shop } from '../scripts/store';
 
     const root = document.getElementById('hc') as HTMLElement;
     const cat = startCat(root);
+
+    // ---- the cats on the little desktop. Each keeps to the edge it starts on.
+    const desk = document.getElementById('desk');
+    for (const c of desk?.querySelectorAll<HTMLElement>('.js-desk-cat') ?? []) {
+      startCat(desk as HTMLElement, {
+        sheet: c.dataset.sheet,
+        name: c.dataset.name,
+        start: document.getElementById(c.dataset.on as string) ?? undefined,
+        at: Number(c.dataset.at),
+        home: true,
+        span: c.dataset.span ? (c.dataset.span.split(',').map(Number) as [number, number]) : undefined,
+        rest: c.dataset.rest as Pose,
+      });
+    }
 
     // ---- the coat picker. The choice is kept on this device, and nowhere else.
     const radios = [...document.querySelectorAll<HTMLInputElement>('input[name="coat"]')];

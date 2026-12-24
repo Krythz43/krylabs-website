@@ -7,6 +7,10 @@
 // element's text rather than its box, and data-ledge-drop (in em) lowers the edge from the top
 // of the line box to the top of the letters.
 //
+// One cat roams the whole page. The little desktop further down (an element with
+// data-cat-scene) has cats of its own: each is another startCat() rooted in the scene, given a
+// coat and a home edge, and it keeps to the scene's edges while the page's cat keeps off them.
+//
 // The art is the app's own: one 8x4 sheet of 32px cells per coat (src/assets/hovercat/, copied
 // from the HoverCat repo, where art/make_cat.py draws them).
 
@@ -25,7 +29,7 @@ const FRAMES = {
   leapRight: [[0, 3], [1, 3]],
   leapLeft: [[2, 3], [3, 3]],
 } as const satisfies Record<string, readonly Frame[]>;
-type Pose = keyof typeof FRAMES;
+export type Pose = keyof typeof FRAMES;
 
 type Ledge = { el: HTMLElement; x1: number; x2: number; y: number };
 type Mode = 'sit' | 'walk' | 'wash' | 'yawn' | 'sleep' | 'alert' | 'cheer' | 'jump' | 'fall' | 'drag';
@@ -34,9 +38,28 @@ const WALK = 70; // px a second
 const GRAVITY = 2600; // px a second, each second
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-export function startCat(root: HTMLElement) {
+export type CatOptions = {
+  /** This cat's own sheet. Without one it wears the page's --sheet, the coat picked above. */
+  sheet?: string;
+  /** What a screen reader calls it. */
+  name?: string;
+  /** The edge it starts on, and how far along it (0 to 1). Without one it drops onto the first edge. */
+  start?: HTMLElement;
+  at?: number;
+  /** Stays on the edge it is on instead of hopping to others, unless it is carried off. */
+  home?: boolean;
+  /** The stretch of its starting edge it keeps to (0 to 1 each), so two cats can share one edge. */
+  span?: [number, number];
+  /** How it is drawn when the visitor has asked for less motion. */
+  rest?: Pose;
+};
+
+export function startCat(root: HTMLElement, opts: CatOptions = {}) {
   const layer = document.createElement('div');
   layer.className = 'hc-catlayer';
+  if (opts.sheet) layer.style.setProperty('--sheet', `url("${opts.sheet}")`);
+  // The scene this cat belongs to, or null for the cat that has the whole page.
+  const scene = root.closest('[data-cat-scene]');
   // The sprite is a 32px cell with air around the cat, so the part that takes a click or a
   // drag is a smaller button inside it, and the page under the air stays clickable.
   const sprite = document.createElement('div');
@@ -44,7 +67,7 @@ export function startCat(root: HTMLElement) {
   const cat = document.createElement('button');
   cat.type = 'button';
   cat.className = 'hc-cat__hit';
-  cat.setAttribute('aria-label', 'Pet the cat');
+  cat.setAttribute('aria-label', opts.name ? `Pet ${opts.name}` : 'Pet the cat');
   sprite.appendChild(cat);
   layer.appendChild(sprite);
   root.appendChild(layer);
@@ -84,7 +107,7 @@ export function startCat(root: HTMLElement) {
   }
   function ledges(): Ledge[] {
     const base = root.getBoundingClientRect();
-    return [...root.querySelectorAll<HTMLElement>('[data-ledge]')].flatMap((el) => measure(el, base) ?? []);
+    return [...root.querySelectorAll<HTMLElement>('[data-ledge]')].filter((el) => el.closest('[data-cat-scene]') === scene).flatMap((el) => measure(el, base) ?? []);
   }
   /** Is this height (in root coordinates) on screen, with room for the cat above it? */
   function onScreen(top: number) {
@@ -92,7 +115,13 @@ export function startCat(root: HTMLElement) {
     return v - size > navHeight() && v < innerHeight - 4;
   }
   const half = () => size * 0.34;
-  const clampTo = (l: Ledge, at: number) => Math.min(Math.max(at, l.x1 + half()), Math.max(l.x1 + half(), l.x2 - half()));
+  /** Where on an edge this cat may stand: all of it, or its own stretch of the edge it started on. */
+  const reach = (l: Ledge): [number, number] => {
+    const mine = opts.span && l.el === opts.start ? opts.span : [0, 1];
+    const lo = l.x1 + (l.x2 - l.x1) * mine[0] + half();
+    return [lo, Math.max(lo, l.x1 + (l.x2 - l.x1) * mine[1] - half())];
+  };
+  const clampTo = (l: Ledge, at: number) => Math.min(Math.max(at, reach(l)[0]), reach(l)[1]);
 
   // ---------------------------------------------------------------- drawing
   let shown = '';
@@ -146,7 +175,7 @@ export function startCat(root: HTMLElement) {
       pose = 'alert';
       draw(0);
       setTimeout(() => {
-        pose = 'idle';
+        pose = opts.rest ?? 'idle';
         draw(0);
       }, 900);
       return;
@@ -159,16 +188,25 @@ export function startCat(root: HTMLElement) {
   /** What to do next, once the cat has sat for a while. */
   function think() {
     const all = ledges();
-    const others = all.filter((l) => l.el !== ledge?.el && onScreen(l.y));
-    // Off the screen, or on the floor after a fall: go and find somewhere better to sit.
-    if (!ledge || !onScreen(y)) {
-      const best = others.sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
-      return best ? hopTo(best) : sit();
+    // A cat with a home only looks for another edge when it has none: after a fall to the floor.
+    if (opts.home) {
+      if (!ledge) {
+        const near = all.sort((a, b) => Math.hypot((a.x1 + a.x2) / 2 - x, a.y - y) - Math.hypot((b.x1 + b.x2) / 2 - x, b.y - y))[0];
+        return near ? hopTo(near, x) : sit();
+      }
+    } else {
+      const others = all.filter((l) => l.el !== ledge?.el && onScreen(l.y));
+      // Off the screen, or on the floor after a fall: go and find somewhere better to sit.
+      if (!ledge || !onScreen(y)) {
+        const best = others.sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+        return best ? hopTo(best) : sit();
+      }
     }
+    const others = opts.home ? [] : all.filter((l) => l.el !== ledge?.el && onScreen(l.y));
     awake += 1;
     const roll = Math.random();
     if (roll < 0.46) {
-      target = clampTo(ledge, rand(ledge.x1, ledge.x2));
+      target = rand(...reach(ledge));
       if (Math.abs(target - x) < size * 0.6) return sit(rand(0.8, 1.6));
       return be('walk', 0, target > x ? 'walkRight' : 'walkLeft');
     }
@@ -193,7 +231,7 @@ export function startCat(root: HTMLElement) {
       }
     }
     // Scrolled out of sight: wake up and come along, a moment after the page settles.
-    if ((mode === 'sit' || mode === 'sleep' || mode === 'wash') && !onScreen(y) && now - scrolledAt > 450 && now - scrolledAt < 4000) return think();
+    if (!opts.home && (mode === 'sit' || mode === 'sleep' || mode === 'wash') && !onScreen(y) && now - scrolledAt > 450 && now - scrolledAt < 4000) return think();
 
     switch (mode) {
       case 'sit':
@@ -330,12 +368,15 @@ export function startCat(root: HTMLElement) {
   // ---------------------------------------------------------------- start
   function place() {
     size = sprite.offsetWidth || size;
-    const first = ledges()[0];
+    const first = (opts.start && measure(opts.start)) || ledges()[0];
     if (!first) return false;
-    x = clampTo(first, first.x1 + (first.x2 - first.x1) * 0.82);
-    if (still) {
+    x = clampTo(first, first.x1 + (first.x2 - first.x1) * (opts.at ?? 0.82));
+    if (still || opts.start) {
+      // Already sitting where it belongs.
       ledge = first;
       y = first.y;
+      if (still) pose = opts.rest ?? 'idle';
+      else sit(rand(0.4, 2.4));
       draw(0);
     } else {
       // Dropped in from above the page, onto the headline.
@@ -346,12 +387,19 @@ export function startCat(root: HTMLElement) {
     return true;
   }
 
+  // A scene's cats rest while their scene is off the screen.
+  let watched = true;
+  if (scene && 'IntersectionObserver' in window) {
+    new IntersectionObserver((seen) => (watched = seen[seen.length - 1].isIntersecting), { rootMargin: '200px' }).observe(root);
+  }
   let last = 0;
   function loop(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0);
     last = now;
-    tick(dt, now);
-    draw(now);
+    if (watched) {
+      tick(dt, now);
+      draw(now);
+    }
     requestAnimationFrame(loop);
   }
   // The headline's place depends on its typeface, so wait for it before finding the edge.

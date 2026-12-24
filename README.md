@@ -231,7 +231,14 @@ can download. A buyer signs in with Google, pays through Razorpay, and finds the
   own sprite sheet driven by `src/scripts/cat.ts`: it stands on any element marked `data-ledge`,
   hops to another when its own scrolls away, can be petted, and falls to the nearest edge when
   dragged and dropped. The sheets in `src/assets/hovercat/` are copies of
-  `Sources/HoverCat/Resources/cat-*.png` in the HoverCat repo: copy them again when the art changes.
+  `Sources/HoverCat/Resources/cat-*.png` in the HoverCat repo: copy them again when the art changes
+  (and `icon_512.png` to `src/assets/icons/hovercat.png`, which the share card uses).
+  The little desktop under "It perches on your windows." (`.hc-desk`) is that repo's
+  `art/preview/cats-nap-routine.gif` rebuilt live rather than embedded: the same wallpaper, two
+  windows and a Dock, with four more `startCat()` cats that each keep to a home edge. A GIF would
+  be 600 KB, soft on a sharp screen and frozen in the old art; this is the sprite sheets again, so
+  it stays sharp, can be petted and dragged, and changes when the sheets do. The page says, under
+  it, that the app puts one cat on screen, not four.
 - `/account/` shows the signed-in buyer's purchases, the download, the cashback form and their
   share link. `/account/admin/` is the owner's: claims to approve or turn down, builds to upload
   and put on sale, and sales. Both are shells filled by script (`src/scripts/store.ts`), marked

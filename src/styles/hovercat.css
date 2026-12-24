@@ -164,6 +164,51 @@ h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
 .hc-buy__status:empty { display: none; }
 .hc-buy__fine { margin-top: 16px; font-size: 0.9rem; color: var(--muted); max-width: 60ch; }
 
+/* ----------------------------- The little desktop ----------------------------- */
+/* Two windows and a Dock at dusk, the wallpaper of the HoverCat repo's nap-routine preview, with
+   four live cats on it (cat.ts puts a layer for each inside .hc-desk). The top padding is the
+   room a cat needs to stand on a window. */
+.hc-desk {
+  position: relative;
+  margin-top: 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: calc(var(--u) * 5) calc(var(--u) * 8);
+  padding: calc(var(--cat) + var(--u) * 8) calc(var(--u) * 8) calc(var(--u) * 6);
+  background:
+    radial-gradient(circle at 9% 70%, rgba(140, 122, 196, 0.42) 0 13%, transparent 13.4%),
+    radial-gradient(circle at 51% 78%, rgba(124, 150, 132, 0.4) 0 11%, transparent 11.4%),
+    radial-gradient(circle at 93% 74%, rgba(96, 140, 214, 0.5) 0 12%, transparent 12.4%),
+    linear-gradient(#3d9fa9, #697d8c 52%, #945b6e);
+  clip-path: polygon(0 calc(2 * var(--u)), var(--u) calc(2 * var(--u)), var(--u) var(--u), calc(2 * var(--u)) var(--u), calc(2 * var(--u)) 0, calc(100% - 2 * var(--u)) 0, calc(100% - 2 * var(--u)) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(2 * var(--u)), 100% calc(2 * var(--u)), 100% calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) 100%, calc(2 * var(--u)) 100%, calc(2 * var(--u)) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - 2 * var(--u)), 0 calc(100% - 2 * var(--u)));
+}
+.hc-desk__win .hc-window__bar { background: #e2e4ea; }
+.hc-desk__win .hc-window__body { background: #fafafc; min-height: 148px; }
+.hc-desk__win .hc-window__body b { background: #d7dbe8; }
+.hc-desk__win--dark .hc-window__bar { background: #343640; }
+.hc-desk__win--dark .hc-window__body { background: #24262e; }
+.hc-desk__win--dark .hc-window__body b { background: #3d404c; }
+.hc-desk__dock {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(68%, 620px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(var(--u) * 3);
+  height: calc(var(--u) * 13);
+  background: #eceef4;
+  box-shadow: inset 0 0 0 var(--u) var(--hc-outline);
+  clip-path: polygon(0 calc(2 * var(--u)), var(--u) calc(2 * var(--u)), var(--u) var(--u), calc(2 * var(--u)) var(--u), calc(2 * var(--u)) 0, calc(100% - 2 * var(--u)) 0, calc(100% - 2 * var(--u)) var(--u), calc(100% - var(--u)) var(--u), calc(100% - var(--u)) calc(2 * var(--u)), 100% calc(2 * var(--u)), 100% calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - 2 * var(--u)), calc(100% - var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) calc(100% - var(--u)), calc(100% - 2 * var(--u)) 100%, calc(2 * var(--u)) 100%, calc(2 * var(--u)) calc(100% - var(--u)), var(--u) calc(100% - var(--u)), var(--u) calc(100% - 2 * var(--u)), 0 calc(100% - 2 * var(--u)));
+}
+.hc-desk__dock i { width: calc(var(--u) * 6); height: calc(var(--u) * 6); background: var(--hc-zzz); }
+.hc-desk__dock i:nth-child(2) { background: var(--hc-ginger); }
+.hc-desk__dock i:nth-child(3) { background: var(--hc-pink); }
+.hc-desk__dock i:nth-child(4) { background: #9a8fd0; }
+.hc-desk__dock i:nth-child(5) { background: var(--hc-spark); }
+.hc-desk__dock i:nth-child(6) { background: #7fc7a0; }
+.hc-desk__note { margin-top: 16px; font-size: 0.92rem; color: var(--muted); max-width: 60ch; }
+
 /* ----------------------------- Coats ----------------------------- */
 .hc-coats { margin-top: 36px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; max-width: 1024px; }
 .hc-coat { position: relative; display: grid; justify-items: center; gap: 8px; cursor: pointer; }
@@ -182,6 +227,17 @@ h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
 .hc-coat:has(input:checked) .hc-coat__face { background: var(--hc-ginger); }
 .hc-coat:has(input:checked) .hc-coat__name { color: var(--hc-ink); font-weight: 600; }
 .hc-coat:has(input:focus-visible) .hc-coat__face { box-shadow: inset 0 0 0 var(--u) var(--hc-ink); }
+/* The chosen cat blinks now and then; the one under the pointer washes its face. */
+.hc-coat:has(input:checked) .hc-sprite { animation: hc-blink 3.6s steps(1) infinite; }
+.hc-coat:hover:not(:has(input:checked)) .hc-sprite { animation: hc-wash 0.75s steps(1) infinite; }
+@keyframes hc-blink {
+  92% { background-position: calc(-32px * var(--s) * 6) calc(-32px * var(--s)); }
+}
+@keyframes hc-wash {
+  0% { background-position: calc(-32px * var(--s) * 5) 0; }
+  33% { background-position: calc(-32px * var(--s) * 6) 0; }
+  66% { background-position: calc(-32px * var(--s) * 7) 0; }
+}
 
 /* ----------------------------- What it does ----------------------------- */
 .hc-rows { margin-top: 48px; display: grid; gap: 72px; }
@@ -199,9 +255,6 @@ h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
 .hc-window__body { margin-top: var(--u); background: var(--hc-snow); padding: 20px; display: grid; gap: 12px; align-content: start; }
 .hc-window__body b { display: block; height: calc(var(--u) * 2); background: var(--hc-rule); }
 
-.hc-scene--perch { flex-direction: column; justify-content: flex-end; align-items: stretch; }
-.hc-scene--perch .hc-sprite { align-self: flex-end; margin: 0 12% calc(var(--u) * -1) 0; position: relative; z-index: 1; }
-.hc-scene--perch .hc-window__body { min-height: 132px; }
 
 /* What the cat says. The tail is two squares, stepping down towards the cat on its right. */
 .hc-bubble { position: relative; flex: 0 1 320px; margin: 0 calc(var(--u) * 2) calc(32px * var(--s) * 0.62) 0; }
@@ -292,6 +345,10 @@ h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
   .hc-faq { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
+  .hc-desk { --cat: 64px; gap: calc(var(--u) * 4); padding-left: calc(var(--u) * 3); padding-right: calc(var(--u) * 3); padding-bottom: calc(var(--u) * 4); }
+  .hc-desk__win .hc-window__body { min-height: 96px; padding: 12px; gap: 8px; }
+  .hc-desk__dock { width: 86%; height: calc(var(--u) * 10); gap: calc(var(--u) * 2); }
+  .hc-desk__dock i { width: calc(var(--u) * 4); height: calc(var(--u) * 4); }
   .hc-hero { padding-bottom: 56px; }
   .hc-section, .hc-night { padding-bottom: 56px; }
   .hc-coats { gap: 8px; }
@@ -306,7 +363,7 @@ h2.hc-display { font-size: clamp(3rem, 7vw, 5rem); max-width: 14em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hc-sprite--sleep, .hc-sprite--point { animation: none; }
+  .hc-sprite--sleep, .hc-sprite--point, .hc-coat .hc-sprite { animation: none !important; }
   /* The heart still shows, but stays where it is. */
   .hc-heart { animation: hc-heart-still 0.9s steps(1) forwards; }
 }
