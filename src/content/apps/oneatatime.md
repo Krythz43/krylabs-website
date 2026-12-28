@@ -3,9 +3,10 @@ name: One
 tagline: Day planner, one task at a time
 summary: A calm planner and habit tracker for iPhone, iPad and Mac. Plan a task for three days out, forget it, and get reminded when it is time.
 icon: ../../assets/icons/one.png
+storeId: 6782871245
 platforms: [iPhone, iPad, Mac]
-status: in-development
-order: 5
+home: false
+order: 6
 built: One SwiftUI app across iPhone, iPad and Mac, iCloud sync with no server of its own, and a Live Activity for the current task.
 hero:
   title: Tackle your day one task at a time.

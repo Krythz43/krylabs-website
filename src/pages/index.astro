@@ -2,19 +2,25 @@
 import Base from '../layouts/Base.astro';
 import Strip from '../components/Strip.astro';
 import AppRow from '../components/AppRow.astro';
+import ProductTile from '../components/ProductTile.astro';
 import Defs from '../components/Defs.astro';
 import Founder from '../components/Founder.astro';
 import PostItem from '../components/PostItem.astro';
 import Socials from '../components/Socials.astro';
 import Stack from '../components/Stack.astro';
 import Faq from '../components/Faq.astro';
+import { Image } from 'astro:assets';
+import { getCollection } from 'astro:content';
 import { getApps, getPosts, onAppStore, listingFor, shotsFor, HOME_IDS } from '../lib/apps';
 import { site, credentials, workHistory, whatsapp, phoneDisplay } from '../lib/site';
-import { OFFERS, dollars } from '../../payments/rules.mjs';
+import { OFFERS, PRODUCTS, dollars, rupees } from '../../payments/rules.mjs';
+import hovercatIcon from '../assets/icons/hovercat.png';
 import { portraitUrl } from '../lib/portrait';
 import { organization, person, website, faqPage } from '../lib/jsonld';
 
-const apps = await getApps();
+// The apps and web products the founder picked for this page (`home: false` keeps one off it).
+const apps = (await getApps()).filter((a) => a.data.home);
+const products = (await getCollection('products')).filter((p) => p.data.home).sort((a, b) => a.data.order - b.data.order);
 const allPosts = await getPosts();
 const posts = allPosts.slice(0, 3);
 // The long-form proof of the founder's work, linked from the track record.
@@ -150,7 +156,7 @@ const chat = whatsapp();
 const chatBase = whatsapp('');
 
 // The page follows the questions a buyer asks, in the order they ask them: can this person
-// do it (track record), show me (work), who is it (founder), how do I start (offers,
+// do it (track record), show me (work, web products), who is it (founder), how do I start (offers,
 // services), how will it run (process, promises), with what (stack), what about... (FAQ).
 // Sections alternate between paper and the soft band. The order is listed once, with the
 // optional sections left out when they are empty, so the bands never double up. The stack
@@ -158,6 +164,7 @@ const chatBase = whatsapp('');
 const order = [
   HOME_IDS.track,
   HOME_IDS.apps,
+  HOME_IDS.products,
   ...(testimonials.length > 0 ? [HOME_IDS.testimonials] : []),
   HOME_IDS.founder,
   HOME_IDS.offers,
@@ -205,11 +212,53 @@ const band = (id: string) => `section${order.indexOf(id) % 2 === 1 ? ' section--
     <div class="container">
       <div class="section__head">
         <h2 class="display">Work</h2>
-        <p class="kicker">The studio's own apps, live on the App Store. Screenshots are from the store listings.</p>
+        <p class="kicker">The studio's own apps. Screenshots are from the App Store listings.</p>
       </div>
       <div class="rows">
         {apps.map((app) => <AppRow app={app} />)}
+        {/* The cats are sold from their own page, not described by an apps entry, so their row is written here. */}
+        <article class="row" id="sykyu-cats">
+          <div class="row__head">
+            <div>
+              <div class="row__id">
+                <Image class="row__icon" src={hovercatIcon} alt="" width={112} height={112} loading="lazy" />
+                <div>
+                  <h3 class="row__name"><a href="/hovercat/">Sykyu Cats</a></h3>
+                  <p class="row__tag">Desktop cats for your Mac</p>
+                </div>
+              </div>
+              <p class="row__desc">
+                Useful, cute cats that roam over your Mac desktop. They perch on your windows, nap there, answer when
+                you talk and keep you company through a focus session.
+              </p>
+            </div>
+            <div class="row__meta">
+              <p class="row__built"><span>Built with</span> AppKit, with SwiftUI for the settings window and no third-party code.</p>
+              <p class="facts">
+                <span>Mac</span>
+                <span>macOS 14 or later</span>
+                <span>{rupees(PRODUCTS.hovercat.paise)}, paid once</span>
+              </p>
+              <p class="row__links"><a class="link" href="/hovercat/">Meet the Sykyu Cats</a></p>
+            </div>
+          </div>
+        </article>
       </div>
+    </div>
+  </section>
+
+  <section class={band(HOME_IDS.products)} id={HOME_IDS.products}>
+    <div class="container">
+      <div class="section__head">
+        <h2 class="display">Also from the studio</h2>
+        <p class="kicker">Web products with their own sites.</p>
+      </div>
+      <div class="tiles">
+        {products.map((p) => <ProductTile product={p} />)}
+      </div>
+      <p class="section__after">
+        The studio also makes skills for Claude Code. <a class="link" href="/skills/">See the skills</a>.
+      </p>
     </div>
   </section>
 
@@ -240,7 +289,7 @@ const band = (id: string) => `section${order.indexOf(id) % 2 === 1 ? ' section--
         <p>
           You work directly with the person building your app, with no account managers in between. Krithick is
           an iOS engineer who worked on {workHistory} before starting {site.name}. Every app on this page is his
-          work, from the first sketch to the store listing.
+          work, from the first sketch on.
         </p>
         <p><a class="link" href="/about/">More about Krithick and how the studio works</a></p>
       </Founder>

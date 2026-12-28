@@ -1,0 +1,113 @@
+---
+// /skills/: the Claude Code skills the studio has made. The published ones carry the install
+// line from their own README; the in-house ones are listed without a link because there is
+// nowhere to get them yet.
+import Base from '../layouts/Base.astro';
+import Defs from '../components/Defs.astro';
+import { site } from '../lib/site';
+import { organization, person } from '../lib/jsonld';
+import { portraitUrl } from '../lib/portrait';
+
+const gh = site.founder.github;
+
+const published = [
+  {
+    id: 'ios-paywall-creator',
+    name: 'iOS Paywall Creator',
+    tag: 'Paywalls with StoreKit 2',
+    d: 'Walks you from product planning and App Store Connect setup to a working paywall in Swift, with your own product IDs already in the code.',
+    install: 'npx ios-paywall-creator',
+    repo: `${gh}/ios-paywall-creator-skill`,
+  },
+  {
+    id: 'swiftui-animator',
+    name: 'SwiftUI Animator',
+    tag: 'Motion for SwiftUI views',
+    d: 'Turns a static SwiftUI view into one that moves: transitions, loading states, gestures, symbol effects and haptics. Native SwiftUI only, checked against your deployment target, with reduce-motion fallbacks.',
+    install: 'npx swiftui-animator-skill',
+    repo: `${gh}/SwiftUI-Animations-Claude-Skill`,
+  },
+  {
+    id: 'spinner-themes',
+    name: 'Claude Code Spinner Themes',
+    tag: 'Your own words while Claude works',
+    d: 'Packs of status messages for the Claude Code spinner, and a skill that applies one, makes a new one or helps you share yours, without touching the rest of your settings.',
+    install: '/plugin marketplace add Krythz43/claude-code-spinner-themes\n/plugin install spinner-themes',
+    repo: `${gh}/claude-code-spinner-themes`,
+  },
+];
+
+const inHouse = [
+  { t: 'Audience Research', d: 'Runs a reel, carousel or post past a panel of simulated viewers before it is published, says where each one would drop off, and points to the slide to fix. Its rules are drawn from published research on attention, persuasion and sharing.' },
+  { t: 'Script Analysis Report', d: 'Reads the script of a short video and writes a report on it: the hook, how well each part holds attention, and line-by-line edits.' },
+  { t: 'Copywriting', d: 'Researches the buyer first, then writes headlines, buttons and whole pages and puts each line through a checklist.' },
+];
+
+const title = `Claude Code skills for iOS developers and creators | ${site.name}`;
+const description = `Skills for Claude Code made by ${site.name}: an iOS paywall creator, a SwiftUI animator and spinner themes, all free on GitHub.`;
+const jsonLd = [
+  ...published.map((s) => ({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: s.name,
+    description: s.d,
+    url: `${site.url}/skills/#${s.id}`,
+    codeRepository: s.repo,
+    license: 'https://opensource.org/license/mit',
+    author: { '@id': `${site.url}/#founder` },
+  })),
+  person(await portraitUrl()),
+  organization(),
+];
+---
+
+<Base title={title} description={description} ogImage="/og/skills.png" jsonLd={jsonLd}>
+  <section class="page page--bare">
+    <div class="container">
+      <p class="kicker hero__kicker">Skills</p>
+      <h1 class="display">Skills for Claude Code.</h1>
+      <p class="lead page__lead">
+        A skill teaches Claude Code to do one job well. These came out of the studio's own work on iPhone apps and
+        content.
+      </p>
+    </div>
+  </section>
+
+  <section class="section section--soft" id="published">
+    <div class="container">
+      <div class="section__head">
+        <h2 class="display">Free on GitHub</h2>
+        <p class="kicker">Open source, MIT licence.</p>
+      </div>
+      <div class="rows">
+        {published.map((s) => (
+          <article class="row" id={s.id}>
+            <div class="row__head">
+              <div>
+                <h3 class="row__name"><a href={s.repo} target="_blank" rel="noopener">{s.name}</a></h3>
+                <p class="row__tag">{s.tag}</p>
+                <p class="row__desc skill__desc">{s.d}</p>
+              </div>
+              <div class="row__meta">
+                <pre class="skill__install"><code>{s.install}</code></pre>
+                <p class="row__links">
+                  <a class="link" href={s.repo} target="_blank" rel="noopener" data-e={`skill-${s.id}`}>View on GitHub</a>
+                </p>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="in-house">
+    <div class="container">
+      <div class="section__head">
+        <h2 class="display">Used in the studio</h2>
+        <p class="kicker">Not published yet.</p>
+      </div>
+      <Defs items={inHouse} />
+    </div>
+  </section>
+</Base>

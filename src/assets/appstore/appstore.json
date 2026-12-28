@@ -1,5 +1,5 @@
 {
-  "syncedAt": "2026-09-23",
+  "syncedAt": "2026-12-28",
   "apps": {
     "blockbud": {
       "id": 6753329479,
@@ -9,9 +9,9 @@
       "released": "2025-11-04",
       "updated": "2026-07-20",
       "minimumOs": "17.2",
-      "price": 199,
+      "price": 0,
       "currency": "INR",
-      "formattedPrice": "₹ 199",
+      "formattedPrice": "Free",
       "genres": [
         "Productivity"
       ],
@@ -30,9 +30,9 @@
       "id": 6743532224,
       "name": "BubbleNest: Friend Finding App",
       "bundleId": "com.krylabs.matchmyvibe.MatchMyVibe",
-      "version": "4.1",
+      "version": "5.1",
       "released": "2025-08-13",
-      "updated": "2026-08-26",
+      "updated": "2026-11-27",
       "minimumOs": "17.2",
       "price": 0,
       "currency": "INR",
@@ -73,13 +73,40 @@
         "05.webp"
       ]
     },
+    "oneatatime": {
+      "id": 6782871245,
+      "name": "One: Todo, Habits, Day Planner",
+      "bundleId": "com.krylabs.OneAtATime",
+      "version": "1.0",
+      "released": "2026-10-15",
+      "updated": "2026-10-15",
+      "minimumOs": "17.2",
+      "price": 499,
+      "currency": "INR",
+      "formattedPrice": "₹ 499",
+      "genres": [
+        "Productivity"
+      ],
+      "storeUrl": "https://apps.apple.com/in/app/one-todo-habits-day-planner/id6782871245",
+      "screenshots": [
+        "01.webp",
+        "02.webp",
+        "03.webp",
+        "04.webp",
+        "05.webp",
+        "06.webp",
+        "07.webp",
+        "08.webp",
+        "09.webp"
+      ]
+    },
     "reelmark": {
       "id": 6758064805,
       "name": "Reelmark: Bookmark for Reels",
       "bundleId": "com.krylabs.reelShare",
-      "version": "3.1",
+      "version": "3.2",
       "released": "2026-02-10",
-      "updated": "2026-08-10",
+      "updated": "2026-11-03",
       "minimumOs": "17.2",
       "price": 0,
       "currency": "INR",

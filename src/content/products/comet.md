@@ -1,10 +1,10 @@
 ---
-name: Comet
-tagline: Instagram comment replies
-summary: Replies to comments on your Instagram posts automatically, so conversations keep moving while you make the next thing.
+name: Comet for Instagram
+tagline: Creator studio for Instagram
+summary: Plan your reels, see which ones worked, and let Comet send your link to the people who comment for it.
 url: https://comet.krylabs.com
-kind: Automation
-icon: ../../assets/icons/comet.svg
+kind: Creator tool
+icon: ../../assets/icons/comet.png
 shot: ../../assets/products/comet.webp
-order: 4
+order: 2
 ---

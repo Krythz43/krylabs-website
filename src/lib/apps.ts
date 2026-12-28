@@ -15,6 +15,7 @@ export const HOME_IDS = {
   promises: 'promises',
   services: 'services',
   apps: 'apps',
+  products: 'products',
   testimonials: 'testimonials',
   process: 'process',
   stack: 'stack',
@@ -45,7 +46,7 @@ const PROXIED = (caddyfile.match(/^\s*@api path (.+)$/m)?.[1] ?? '')
   .split(/\s+/)
   .map((p) => p.replace(/^\//, '').replace(/\/\*$/, ''))
   .filter(Boolean);
-const OG_FIXED = ['home', 'about', 'writing'];
+const OG_FIXED = ['home', 'about', 'writing', 'skills'];
 const RESERVED_SLUGS = new Set([...PAGES, ...PUBLIC, ...PROXIED, ...Object.values(HOME_IDS), 'nav', ...OG_FIXED]);
 
 let cachedApps: Promise<App[]> | undefined;
