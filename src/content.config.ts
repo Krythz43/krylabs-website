@@ -20,6 +20,8 @@ const apps = defineCollection({
       status: z.enum(['live', 'in-development']).default('live'),
       order: z.number(),
       featured: z.boolean().default(false),
+      /** On the home page. An app with `home: false` keeps its own page and its place in the sitemap. */
+      home: z.boolean().default(true),
       /** What the app is made of, for someone hiring the studio: shown on its home page row. */
       built: z.string().optional(),
       // Where the primary button goes. Cross-platform apps point at their own store
@@ -40,7 +42,8 @@ const apps = defineCollection({
     }),
 });
 
-// Web products: a tile on the home page that links out to the product's own site.
+// Web products: a tile that links out to the product's own site. All of them are on /about;
+// the home page shows the ones that do not set `home: false`.
 const products = defineCollection({
   loader: glob({ pattern: '*.md', base: './src/content/products' }),
   schema: ({ image }) =>
@@ -53,6 +56,7 @@ const products = defineCollection({
       icon: image(),
       shot: image(),
       order: z.number(),
+      home: z.boolean().default(true),
     }),
 });
 

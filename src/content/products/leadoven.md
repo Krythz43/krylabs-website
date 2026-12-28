@@ -1,10 +1,10 @@
 ---
 name: LeadOven
-tagline: WhatsApp automation for local businesses
-summary: Answers every enquiry on the WhatsApp number a business already uses, qualifies the lead, books the appointment and hands the right conversation to the right person.
+tagline: WhatsApp automation for Shopify stores
+summary: Abandoned cart recovery, order tracking, COD conversion and broadcast campaigns on a store's own WhatsApp number, with a shared team inbox and an AI agent that answers queries.
 url: https://leadovenai.com
 kind: Automation
 icon: ../../assets/icons/leadoven.svg
 shot: ../../assets/products/leadoven.webp
-order: 2
+order: 3
 ---

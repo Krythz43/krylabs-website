@@ -6,5 +6,6 @@ url: https://gwb.krylabs.com
 kind: Web app
 icon: ../../assets/icons/gymwhiteboard.svg
 shot: ../../assets/products/gymwhiteboard.webp
-order: 1
+order: 5
+home: false
 ---

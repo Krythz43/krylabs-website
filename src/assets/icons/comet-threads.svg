@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="glow" cx="338" cy="160" r="210" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E4C246" stop-opacity="0.42"/><stop offset="0.5" stop-color="#E4C246" stop-opacity="0.1"/><stop offset="1" stop-color="#E4C246" stop-opacity="0"/></radialGradient>
+    <radialGradient id="head" cx="322" cy="142" r="86" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF5C2"/><stop offset="0.45" stop-color="#FEE14E"/><stop offset="1" stop-color="#E4C246"/></radialGradient>
+    <linearGradient id="tail" x1="320" y1="180" x2="96" y2="436" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FEE14E"/><stop offset="0.55" stop-color="#E4C246"/><stop offset="1" stop-color="#9E832C"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="#101010"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <g fill="url(#tail)"><path d="M268 154 Q163 213 70 300 Q166 231 275 190 Z"/><path d="M277 195 Q172 305 96 436 Q186 318 303 221 Z"/><path d="M306 222 Q253 330 226 446 Q265 334 336 231 Z"/></g>
+  <circle cx="338" cy="160" r="62" fill="url(#head)"/>
+  <g fill="#E4C246" opacity="0.85"><path d="M120 99 Q120 112 133 112 Q120 112 120 125 Q120 112 107 112 Q120 112 120 99 Z"/><path d="M418 338 Q418 348 428 348 Q418 348 418 358 Q418 348 408 348 Q418 348 418 338 Z"/><path d="M352 423 Q352 430 359 430 Q352 430 352 437 Q352 430 345 430 Q352 430 352 423 Z"/><path d="M440 66 Q440 72 446 72 Q440 72 440 78 Q440 72 434 72 Q440 72 440 66 Z"/></g>
+  <g fill="#F3F5F7" opacity="0.55"><circle cx="72" cy="196" r="2.5"/><circle cx="196" cy="84" r="2"/><circle cx="446" cy="238" r="2.5"/><circle cx="300" cy="372" r="2"/><circle cx="150" cy="462" r="2"/></g>
+</svg>

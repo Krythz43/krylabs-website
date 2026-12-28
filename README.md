@@ -60,8 +60,8 @@ to build, and a `NODE_ENV=production` install must not skip any.
 ```
 src/
 ├── content/
-│   ├── apps/*.md          # one file per app = one page at /<slug> + one row on the home page
-│   ├── products/*.md      # web products: a tile on /about, links out
+│   ├── apps/*.md          # one file per app = one page at /<slug> + one row on the home page (unless `home: false`)
+│   ├── products/*.md      # web products: a tile on /about and the home page (unless `home: false`), links out
 │   └── posts/*.md         # build notes at /writing/<slug>
 ├── content.config.ts      # the schemas for the three collections
 ├── assets/
@@ -84,7 +84,8 @@ src/
 │   ├── pay.astro          # /pay/: buy the audit or the call through Razorpay (see Payments)
 │   ├── hovercat.astro     # /hovercat/: HoverCat's page, where it is sold (see Accounts and the HoverCat store)
 │   ├── account/           # /account/: a buyer's purchases and downloads; /account/admin/: the owner's view
-│   ├── [app].astro        # /reelmark, /bubblenest, /blockbud, /cocotree, /oneatatime
+│   ├── [app].astro        # /reelmark, /bubblenest, /blockbud, /cocotree, /amara, /oneatatime
+│   ├── skills.astro       # /skills/: the Claude Code skills, published and in-house
 │   ├── writing/           # index + [slug]
 │   ├── og/[slug].png.ts   # build-time Open Graph images, one per page
 │   ├── bubblenest/download.astro   # store splitter (standalone, no layout on purpose)
@@ -113,6 +114,10 @@ payments/                  # the service behind /pay/api/: Razorpay, accounts, t
 Store facts on the site (version, updated date, price, minimum OS, screenshots) all come from
 the snapshot, so a new release is `npm run sync` + commit + deploy.
 
+`home: false` in an app or product entry keeps it off the home page without touching its own page or
+its tile on /about. The founder picked what the home page shows on 2026-12-28. Sykyu Cats has no
+apps entry (it is sold from `hovercat.astro`), so its row is written in `index.astro`.
+
 Each `sections:` entry becomes a section with an anchor id, the slugified heading unless the entry
 sets `id:`. The entries set the ids the previous pages exposed (`#features`, `#how-it-works`,
 `#how`), so old links keep working; the legal block is `#legal` with a `#privacy` anchor. The build
@@ -124,7 +129,7 @@ a public file, an apex path the Caddyfile proxies to the API, or a home-page sec
 Everything a client reads on the home page is an array at the top of `src/pages/index.astro`.
 
 The sections follow the questions a buyer asks, in the order they ask them: can this person do
-it (track record), show me (work), who is it (founder), how do I start (start small, services),
+it (track record), show me (work, then web products), who is it (founder), how do I start (start small, services),
 how will it run (how it works, what you can count on), with what (stack), what about... (FAQ),
 then writing and contact. The order is one list, `order`, which also sets the alternating bands.
 

@@ -6,5 +6,5 @@ url: https://galentini.com
 kind: Community
 icon: ../../assets/icons/galentini.svg
 shot: ../../assets/products/galentini.webp
-order: 3
+order: 4
 ---

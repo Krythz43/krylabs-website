@@ -43,6 +43,14 @@ export async function getStaticPaths() {
       },
     },
     {
+      slug: 'skills',
+      spec: {
+        kicker: `${site.name} skills`,
+        title: 'Skills for Claude Code.',
+        description: 'Paywalls, SwiftUI motion and spinner themes, free on GitHub.',
+      },
+    },
+    {
       // HoverCat is sold from its own page (src/pages/hovercat.astro), not from an apps entry.
       slug: 'hovercat',
       spec: {
