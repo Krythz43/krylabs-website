@@ -39,6 +39,10 @@ const IOS_SCHEME_URL = IOS_URL.replace(/^https:/, 'itms-appss:');
 // escape works in Instagram on iOS *only when invoked via window.open* — assigning it to
 // location.href, which is the obvious way to write it, is precisely the form that fails.
 const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
+// App Store Connect reports a campaign (ct) only when the developer's provider id (pt) is
+// on the link too. This is the pt its campaign link generator puts on BubbleNest's links
+// (Analytics > Acquisition > Campaigns). A campaign shows there after five installs.
+const IOS_PROVIDER_TOKEN = '126823415';
 ---
 
 <!doctype html>
@@ -268,7 +272,7 @@ const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
 
     <footer class="foot">&copy; 2026 Krylabs</footer>
 
-    <script is:inline define:vars={{ IOS_URL, ANDROID_URL, IOS_SCHEME_URL, IOS_SAFARI_ESCAPE_URL }}>
+    <script is:inline define:vars={{ IOS_URL, ANDROID_URL, IOS_SCHEME_URL, IOS_SAFARI_ESCAPE_URL, IOS_PROVIDER_TOKEN }}>
       (function () {
         var ua = navigator.userAgent || '';
         var params = new URLSearchParams(location.search);
@@ -289,6 +293,26 @@ const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
           debugEl.textContent += (debugEl.textContent ? '\n' : '') + '+' + (Date.now() - t0) + 'ms  ' + line;
         }
 
+        // ?ref=<tag> names where the link was handed out (a poster, a host, an ad). It rides
+        // along to the store in the only form each store's own report reads: Play Console
+        // counts a referrer written as utm_* pairs, App Store Connect counts ct next to pt.
+        // Letters, digits, dot, dash and underscore only, 30 at most: that is the limit in
+        // Apple's generator, and it keeps the tag from breaking out of the referrer it is
+        // nested in.
+        var ref = (params.get('ref') || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 30);
+        function tagged(url, forAndroid) {
+          if (!ref) return url;
+          var tag = forAndroid
+            ? 'referrer=' + encodeURIComponent('utm_source=' + ref + '&utm_medium=link&utm_campaign=' + ref)
+            : (IOS_PROVIDER_TOKEN ? 'pt=' + IOS_PROVIDER_TOKEN + '&ct=' + ref + '&mt=8' : 'ct=' + ref);
+          return url + (url.indexOf('?') === -1 ? '?' : '&') + tag;
+        }
+        // Both buttons carry the tag, whichever one the visitor ends up pressing.
+        var iosLink = document.getElementById('store-ios');
+        var androidLink = document.getElementById('store-android');
+        if (iosLink) iosLink.href = tagged(IOS_URL, false);
+        if (androidLink) androidLink.href = tagged(ANDROID_URL, true);
+
         // Windows Phone's UA contained "Android" for compatibility — exclude it.
         var isAndroid = /android/i.test(ua) && !/windows phone/i.test(ua);
         // iPadOS 13+ reports itself as a Mac; the touch-point count is what separates them.
@@ -308,15 +332,8 @@ const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
         log('ua=' + ua);
         log('isIOS=' + isIOS + ' isAndroid=' + isAndroid + ' inApp=' + inApp + ' forced=' + (forced || '—'));
 
-        var target = wantsAndroid ? ANDROID_URL : IOS_URL;
+        var target = wantsAndroid ? tagged(ANDROID_URL, true) : tagged(IOS_URL, false);
         var storeName = wantsAndroid ? 'Google Play' : 'the App Store';
-
-        // Campaign attribution rides along when present, in each store's own dialect.
-        var ref = params.get('ref');
-        if (ref) {
-          var sep = target.indexOf('?') === -1 ? '?' : '&';
-          target += sep + (wantsAndroid ? 'referrer' : 'ct') + '=' + encodeURIComponent(ref);
-        }
 
         // Promote the visitor's store: first in the column, accent-styled, and carrying
         // any ?ref attribution the automatic hop would have added.
@@ -339,7 +356,7 @@ const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
             enableInAppAppStoreTap(
               primary,
               status,
-              IOS_SCHEME_URL + (ref ? '?ct=' + encodeURIComponent(ref) : '')
+              tagged(IOS_SCHEME_URL, false)
             );
             // Surfaced up front, not held back until after a failure: Apple hands iOS
             // nothing but a scheme, so a blocked tap is the likely case here, not the
@@ -376,6 +393,7 @@ const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
         // sticks, and ends at instructions rather than silence.
         function enableInAppAppStoreTap(link, statusEl, schemeUrl) {
           link.setAttribute('href', schemeUrl);
+          var escapeUrl = tagged(IOS_SAFARI_ESCAPE_URL, false);
 
           // If the App Store opens, this document is backgrounded — that is how a success
           // is told from "the webview ate it". Deliberately NOT listening for `blur`: it
@@ -398,11 +416,11 @@ const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
             e.preventDefault();
             var opened = null;
             try {
-              opened = window.open(IOS_SAFARI_ESCAPE_URL, '_blank');
+              opened = window.open(escapeUrl, '_blank');
             } catch (err) {
               log('window.open threw: ' + err);
             }
-            log('tap → window.open(' + IOS_SAFARI_ESCAPE_URL + ') returned ' + (opened ? 'a window' : 'null'));
+            log('tap → window.open(' + escapeUrl + ') returned ' + (opened ? 'a window' : 'null'));
 
             setTimeout(function () {
               if (departed()) { log('departed — Safari took over'); return; }
@@ -439,7 +457,7 @@ const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
           if (rescue.dataset && rescue.dataset.wired) return; // don't double-bind the button
           if (rescue.dataset) rescue.dataset.wired = '1';
           copy.addEventListener('click', function () {
-            var url = 'https://krylabs.com/bubblenest/download/';
+            var url = 'https://krylabs.com/bubblenest/download/' + (ref ? '?ref=' + ref : '');
             function done() { copy.textContent = 'Link copied'; }
             // execCommand is deprecated but is the only path in older in-app webviews —
             // exactly the browsers that get this far.

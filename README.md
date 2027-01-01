@@ -341,6 +341,12 @@ ssh leadoven 'cat /var/log/caddy/krylabs-website.log' | npm run --silent traffic
   the record, so no server configuration is involved. The hero buttons, the contact links, the
   brief form's three send buttons and every App Store button have one. To count another link,
   give it a `data-e`.
+- **Download link tags**: `/bubblenest/download/?ref=<tag>` names where a link was handed out
+  (a poster, a host, an ad; letters, digits, `.`, `-` and `_`, 30 at most). The report counts
+  visits per tag, and the page passes the tag on to the store in the form its own report reads:
+  Play Console shows it as UTM source and campaign, App Store Connect as a campaign (Analytics >
+  Acquisition > Campaigns, after five installs). Apple ignores `ct` without `pt`, so the provider
+  id sits in `IOS_PROVIDER_TOKEN` in `download.astro`.
 - `/legal/privacy/` describes this under "Website visits". Change both together.
 
 ## Design system
