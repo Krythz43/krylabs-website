@@ -40,9 +40,9 @@ const IOS_SCHEME_URL = IOS_URL.replace(/^https:/, 'itms-appss:');
 // location.href, which is the obvious way to write it, is precisely the form that fails.
 const IOS_SAFARI_ESCAPE_URL = 'x-safari-' + IOS_URL;
 // App Store Connect reports a campaign (ct) only when the developer's provider id (pt) is
-// on the link too. It comes from App Store Connect's campaign link generator. While it is
-// empty the page still sends ct, which Apple ignores, so a tagged link never breaks.
-const IOS_PROVIDER_TOKEN = '';
+// on the link too. This is the pt its campaign link generator puts on BubbleNest's links
+// (Analytics > Acquisition > Campaigns). A campaign shows there after five installs.
+const IOS_PROVIDER_TOKEN = '126823415';
 ---
 
 <!doctype html>
@@ -296,9 +296,10 @@ const IOS_PROVIDER_TOKEN = '';
         // ?ref=<tag> names where the link was handed out (a poster, a host, an ad). It rides
         // along to the store in the only form each store's own report reads: Play Console
         // counts a referrer written as utm_* pairs, App Store Connect counts ct next to pt.
-        // Letters, digits, dot, dash and underscore only, 40 at most: that is Apple's limit
-        // for ct, and it keeps the tag from breaking out of the referrer it is nested in.
-        var ref = (params.get('ref') || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40);
+        // Letters, digits, dot, dash and underscore only, 30 at most: that is the limit in
+        // Apple's generator, and it keeps the tag from breaking out of the referrer it is
+        // nested in.
+        var ref = (params.get('ref') || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 30);
         function tagged(url, forAndroid) {
           if (!ref) return url;
           var tag = forAndroid
