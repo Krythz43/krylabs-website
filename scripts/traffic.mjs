@@ -81,6 +81,7 @@ function read(line) {
     page: path.replace(/\/index\.html$/, '/').replace(/([^/])$/, '$1/'),
     country: header(req, 'Cf-Ipcountry') || 'unknown',
     from,
+    tag: new URLSearchParams(req.uri.split('?')[1] ?? '').get('ref') || '(no tag)',
   });
 }
 
@@ -98,6 +99,7 @@ const dayVisitors = new Map();
 const allVisitors = new Set();
 const referrers = new Map();
 const countries = new Map();
+const downloadTags = new Map();
 let views = 0;
 for (const hit of hits) {
   if (!loaded.has(hit.who)) continue;
@@ -106,6 +108,7 @@ for (const hit of hits) {
   visitorsOf(dayVisitors, hit.day, hit.who);
   visitorsOf(pageVisitors, hit.page, hit.who);
   visitorsOf(countries, hit.country, hit.who);
+  if (hit.page === '/bubblenest/download/') visitorsOf(downloadTags, hit.tag, hit.who);
   // A page reached from another page of the site says nothing about where the visit began.
   if (!HOSTS.has(hit.from)) visitorsOf(referrers, hit.from, hit.who);
 }
@@ -130,3 +133,4 @@ table('Pages, by visits', top(pageVisitors));
 table('Came from, by visits', top(referrers));
 table('Countries, by visits', top(countries, 8));
 table('Clicks on contact and store links', top(clicks, 30));
+table('BubbleNest download link, by ?ref tag (visits)', top(downloadTags, 40));
